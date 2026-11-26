@@ -1,0 +1,3438 @@
+{
+"1": {
+"id": "1",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"hard_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"mage"
+],
+"note": "技能叠晕配合提伯斯范围爆发",
+"confidence": "high"
+},
+"2": {
+"id": "2",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"self_heal",
+"soft_cc",
+"aoe",
+"true_dmg",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "低血量强化普攻并持续吸血",
+"confidence": "high"
+},
+"3": {
+"id": "3",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"mage"
+],
+"note": "嘲讽击飞配合友军护盾支援",
+"confidence": "high"
+},
+"4": {
+"id": "4",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"blink",
+"aoe",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"mage",
+"marksman"
+],
+"note": "选牌强化攻击并传送支援",
+"confidence": "medium"
+},
+"5": {
+"id": "5",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "三击回复击飞并冲锋隔绝远敌",
+"confidence": "high"
+},
+"6": {
+"id": "6",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "连续火力触发腿炮并处决残血",
+"confidence": "high"
+},
+"7": {
+"id": "7",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"aoe",
+"stealth",
+"burst",
+"summon"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "魔印连招爆发并以幻像脱险",
+"confidence": "medium"
+},
+"8": {
+"id": "8",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"mage",
+"fighter"
+],
+"note": "吸血续航配合血池与延迟爆发",
+"confidence": "high"
+},
+"9": {
+"id": "9",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"sustained_dmg",
+"engage",
+"peel"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "恐惧沉默配合范围吸血鸦群",
+"confidence": "medium"
+},
+"10": {
+"id": "10",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"ally_heal",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "成长强化普攻并治疗保护友军",
+"confidence": "high"
+},
+"11": {
+"id": "11",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"aoe",
+"true_dmg",
+"sustained_dmg"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "连续普攻附带真伤并刷新技能",
+"confidence": "medium"
+},
+"12": {
+"id": "12",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"ally_heal",
+"dash",
+"hard_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "冲撞击飞连控并减伤治疗队友",
+"confidence": "high"
+},
+"13": {
+"id": "13",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"blink",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"mage"
+],
+"note": "涌动联动重置技能并群体传送",
+"confidence": "high"
+},
+"14": {
+"id": "14",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"engage",
+"peel",
+"frontline",
+"stacking"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "击杀叠生命并蓄力冲锋击飞",
+"confidence": "high"
+},
+"15": {
+"id": "15",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"self_heal",
+"aoe",
+"poke",
+"sustained_dmg",
+"engage"
+],
+"roles": [
+"marksman"
+],
+"note": "弹射普攻清场并群体加速进攻",
+"confidence": "high"
+},
+"16": {
+"id": "16",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"ally_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"peel"
+],
+"roles": [
+"enchanter"
+],
+"note": "持续治疗友军并沉默禁锢敌人",
+"confidence": "high"
+},
+"17": {
+"id": "17",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"stealth",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "毒性普攻与蘑菇持续伤害控场",
+"confidence": "medium"
+},
+"18": {
+"id": "18",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "跳跃接近并用普攻引爆炸弹",
+"confidence": "high"
+},
+"19": {
+"id": "19",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"pct_hp_dmg",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "低血量普攻吸血并跳跃压制",
+"confidence": "high"
+},
+"20": {
+"id": "20",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"mage"
+],
+"note": "滚雪球击飞并蓄力暴风雪爆发",
+"confidence": "high"
+},
+"21": {
+"id": "21",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "换目标强化攻击并引导范围弹幕",
+"confidence": "high"
+},
+"22": {
+"id": "22",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"sustained_dmg",
+"engage",
+"peel"
+],
+"roles": [
+"marksman",
+"catcher"
+],
+"note": "普攻持续减速并远射晕眩开团",
+"confidence": "high"
+},
+"23": {
+"id": "23",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "怒气强化暴击并以不死持续作战",
+"confidence": "high"
+},
+"24": {
+"id": "24",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter"
+],
+"note": "连续攻击提速并跳斩反击晕眩",
+"confidence": "high"
+},
+"25": {
+"id": "25",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"ally_shield",
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "禁锢接持续伤害并护盾抵御控制",
+"confidence": "high"
+},
+"26": {
+"id": "26",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"peel"
+],
+"roles": [
+"enchanter",
+"mage"
+],
+"note": "双炸弹晕眩并加速复活友军",
+"confidence": "high"
+},
+"27": {
+"id": "27",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"mage"
+],
+"note": "移动铺毒并过肩摔接粘胶禁锢",
+"confidence": "high"
+},
+"28": {
+"id": "28",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"aoe",
+"stealth",
+"burst"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "伪装接近魅惑目标并范围爆发",
+"confidence": "medium"
+},
+"29": {
+"id": "29",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"soft_cc",
+"aoe",
+"stealth",
+"true_dmg",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "伪装接近后穿刺射击叠毒引爆",
+"confidence": "high"
+},
+"30": {
+"id": "30",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"mage"
+],
+"note": "持续范围施法并死后继续输出",
+"confidence": "high"
+},
+"31": {
+"id": "31",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"true_dmg",
+"burst",
+"engage",
+"peel",
+"frontline",
+"stacking"
+],
+"roles": [
+"tank",
+"mage"
+],
+"note": "范围控制接真伤吞噬叠生命",
+"confidence": "high"
+},
+"32": {
+"id": "32",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "绷带突进群晕并光环百分比伤害",
+"confidence": "high"
+},
+"33": {
+"id": "33",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "高双抗反伤配合嘲讽跃击",
+"confidence": "high"
+},
+"34": {
+"id": "34",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"peel",
+"transform"
+],
+"roles": [
+"mage"
+],
+"note": "冰墙分割战场并冰冻强化爆发",
+"confidence": "high"
+},
+"35": {
+"id": "35",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"blink",
+"hard_cc",
+"soft_cc",
+"aoe",
+"stealth",
+"burst",
+"summon"
+],
+"roles": [
+"assassin"
+],
+"note": "隐形传送背刺并魔盒幻像设伏",
+"confidence": "medium"
+},
+"36": {
+"id": "36",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"poke",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "屠刀按生命伤害并持续自我回复",
+"confidence": "high"
+},
+"37": {
+"id": "37",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"self_heal",
+"ally_heal",
+"hard_cc",
+"aoe",
+"peel"
+],
+"roles": [
+"enchanter"
+],
+"note": "光环治疗护盾配合和弦群晕",
+"confidence": "high"
+},
+"38": {
+"id": "38",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"blink",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "护盾强化攻击并连续传送增伤",
+"confidence": "high"
+},
+"39": {
+"id": "39",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "技能叠攻速并标记刷新突进",
+"confidence": "high"
+},
+"40": {
+"id": "40",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"ally_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"peel"
+],
+"roles": [
+"enchanter"
+],
+"note": "护盾增攻并击飞击退保护友军",
+"confidence": "high"
+},
+"41": {
+"id": "41",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"fighter"
+],
+"note": "攻击引爆火药桶并炮幕范围减速",
+"confidence": "medium"
+},
+"42": {
+"id": "42",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"dash",
+"aoe",
+"true_dmg",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "普攻转真伤并以导弹持续消耗",
+"confidence": "high"
+},
+"43": {
+"id": "43",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"ally_shield",
+"self_heal",
+"hard_cc",
+"aoe",
+"poke",
+"burst",
+"peel"
+],
+"roles": [
+"mage",
+"enchanter"
+],
+"note": "梵咒强化爆发回复与群体护盾",
+"confidence": "high"
+},
+"44": {
+"id": "44",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"ally_heal",
+"hard_cc",
+"aoe",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"enchanter"
+],
+"note": "强化普攻充能治疗并群体免伤",
+"confidence": "high"
+},
+"45": {
+"id": "45",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"aoe",
+"burst",
+"peel",
+"stacking"
+],
+"roles": [
+"mage"
+],
+"note": "永久叠法强并牢笼控场单体爆发",
+"confidence": "high"
+},
+"48": {
+"id": "48",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"soft_cc",
+"pct_hp_dmg",
+"sustained_dmg",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "领域强化攻速并偷取生命双抗",
+"confidence": "medium"
+},
+"50": {
+"id": "50",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline",
+"stacking",
+"transform"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "魂屑叠生命并恶魔形态持续吸血",
+"confidence": "high"
+},
+"51": {
+"id": "51",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman"
+],
+"note": "陷阱绳网强化爆头并超远狙击",
+"confidence": "high"
+},
+"53": {
+"id": "53",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "飞爪拉人接强化普攻击飞沉默",
+"confidence": "high"
+},
+"54": {
+"id": "54",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"mage"
+],
+"note": "护盾承伤并高速冲撞范围击飞",
+"confidence": "high"
+},
+"55": {
+"id": "55",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"blink",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "瞬步拾匕首并参与击杀刷新技能",
+"confidence": "high"
+},
+"56": {
+"id": "56",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "突进恐惧目标并强化普攻续航",
+"confidence": "high"
+},
+"57": {
+"id": "57",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline",
+"summon"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "突进禁锢击退并普攻回复生命",
+"confidence": "medium"
+},
+"58": {
+"id": "58",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "怒气强化连招并暴君形态作战",
+"confidence": "high"
+},
+"59": {
+"id": "59",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "军旗引导击飞并跃击围困敌人",
+"confidence": "high"
+},
+"60": {
+"id": "60",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"pct_hp_dmg",
+"burst",
+"sustained_dmg",
+"summon",
+"transform"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "双形态切换并小蜘蛛协同攻击",
+"confidence": "high"
+},
+"61": {
+"id": "61",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "操控魔偶布场并冲击波聚拢敌人",
+"confidence": "medium"
+},
+"62": {
+"id": "62",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"stealth",
+"sustained_dmg",
+"engage",
+"frontline",
+"summon"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "隐身分身突进，旋转击飞开团",
+"confidence": "high"
+},
+"63": {
+"id": "63",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"mage"
+],
+"note": "技能叠燃烧，爆炸与弹跳伤害",
+"confidence": "high"
+},
+"64": {
+"id": "64",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "穿插普攻回能，突进踢退敌人",
+"confidence": "high"
+},
+"67": {
+"id": "67",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"stealth",
+"pct_hp_dmg",
+"true_dmg",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "三次命中触发百分比真实伤害",
+"confidence": "high"
+},
+"68": {
+"id": "68",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"soft_cc",
+"aoe",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"fighter",
+"mage"
+],
+"note": "热量强化技能，过热强化普攻",
+"confidence": "high"
+},
+"69": {
+"id": "69",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "毒牙治疗，毒云限制位移",
+"confidence": "medium"
+},
+"72": {
+"id": "72",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "巨石强化普攻，冲墙压制拖行",
+"confidence": "high"
+},
+"74": {
+"id": "74",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"summon"
+],
+"roles": [
+"mage"
+],
+"note": "炮台持续攻击，导弹远程消耗",
+"confidence": "high"
+},
+"75": {
+"id": "75",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"frontline",
+"stacking"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "击杀永久强化痛击，吸血承伤",
+"confidence": "medium"
+},
+"76": {
+"id": "76",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_heal",
+"dash",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"transform"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "标枪捕猎，切换豹形突进收割",
+"confidence": "medium"
+},
+"77": {
+"id": "77",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "姿态强化普攻，护盾治疗风暴",
+"confidence": "high"
+},
+"78": {
+"id": "78",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "阻断突进，冲墙晕眩击飞驱离",
+"confidence": "high"
+},
+"79": {
+"id": "79",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"mage"
+],
+"note": "技能回血，冲撞与酒桶击退",
+"confidence": "high"
+},
+"80": {
+"id": "80",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"burst",
+"engage"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "攻击施法强化技能，跃击晕眩",
+"confidence": "medium"
+},
+"81": {
+"id": "81",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"blink",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "技能命中加攻速，射击缩冷却",
+"confidence": "high"
+},
+"82": {
+"id": "82",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"fighter",
+"mage"
+],
+"note": "攻击施法启动光环，护盾转治疗",
+"confidence": "high"
+},
+"83": {
+"id": "83",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"soft_cc",
+"sustained_dmg",
+"frontline",
+"summon"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "召唤雾行者与室女，围墙困敌",
+"confidence": "medium"
+},
+"84": {
+"id": "84",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"soft_cc",
+"aoe",
+"stealth",
+"execute",
+"burst"
+],
+"roles": [
+"assassin"
+],
+"note": "烟幕隐身，多段突进强化普攻",
+"confidence": "high"
+},
+"85": {
+"id": "85",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"aoe",
+"poke",
+"burst",
+"engage",
+"peel",
+"transform"
+],
+"roles": [
+"mage"
+],
+"note": "雷印叠加晕眩，风暴范围输出",
+"confidence": "high"
+},
+"86": {
+"id": "86",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"soft_cc",
+"aoe",
+"execute",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "脱战回血，沉默旋转后处决",
+"confidence": "high"
+},
+"89": {
+"id": "89",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "突进连环控制，减伤双抗承伤",
+"confidence": "high"
+},
+"90": {
+"id": "90",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"peel",
+"summon"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "虚灵配合持续伤害，压制锁敌",
+"confidence": "high"
+},
+"91": {
+"id": "91",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"stealth",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"assassin"
+],
+"note": "技能叠创伤，普攻触发流血",
+"confidence": "high"
+},
+"92": {
+"id": "92",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"engage"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "技能充能普攻，近身连段控制",
+"confidence": "medium"
+},
+"96": {
+"id": "96",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "远距百分比普攻，炮弹轰击残血",
+"confidence": "high"
+},
+"98": {
+"id": "98",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"dash",
+"blink",
+"hard_cc",
+"soft_cc",
+"pct_hp_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "魂刃强化攻击，护盾传送支援",
+"confidence": "high"
+},
+"99": {
+"id": "99",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"peel"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "束缚接范围爆发，普攻触发启明",
+"confidence": "medium"
+},
+"101": {
+"id": "101",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst"
+],
+"roles": [
+"mage"
+],
+"note": "长程光束弹幕，普攻恢复法力",
+"confidence": "high"
+},
+"102": {
+"id": "102",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "魔龙变身跳跃恐惧，强化技能",
+"confidence": "medium"
+},
+"103": {
+"id": "103",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"true_dmg",
+"poke",
+"burst"
+],
+"roles": [
+"mage",
+"assassin",
+"catcher"
+],
+"note": "魅惑捕敌，多次突进与真实伤害",
+"confidence": "high"
+},
+"104": {
+"id": "104",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman"
+],
+"note": "散弹普攻装填，冲刺获得双抗",
+"confidence": "high"
+},
+"105": {
+"id": "105",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"assassin",
+"fighter"
+],
+"note": "攻击特效突进，跳跃避敌鲨鱼击飞",
+"confidence": "high"
+},
+"106": {
+"id": "106",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "攻击叠攻速闪电，再次撕咬回血",
+"confidence": "high"
+},
+"107": {
+"id": "107",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"stealth",
+"burst"
+],
+"roles": [
+"assassin",
+"fighter"
+],
+"note": "草丛跳跃强化攻击，伪装追猎",
+"confidence": "medium"
+},
+"110": {
+"id": "110",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"poke",
+"burst",
+"sustained_dmg",
+"engage",
+"peel"
+],
+"roles": [
+"marksman",
+"mage",
+"catcher"
+],
+"note": "普攻叠枯萎，技能引爆百分比伤害",
+"confidence": "high"
+},
+"111": {
+"id": "111",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "船锚拉近，普攻禁锢追踪击飞",
+"confidence": "high"
+},
+"112": {
+"id": "112",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "碎片强化技能，护盾普攻与风暴",
+"confidence": "high"
+},
+"113": {
+"id": "113",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "冰甲承伤，冲锋与冻结连续控制",
+"confidence": "high"
+},
+"114": {
+"id": "114",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"ally_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "命中破绽回血，挑战触发群体治疗",
+"confidence": "high"
+},
+"115": {
+"id": "115",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "远程炸弹消耗，炸药击退并拆塔",
+"confidence": "medium"
+},
+"117": {
+"id": "117",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"peel",
+"summon"
+],
+"roles": [
+"enchanter"
+],
+"note": "仙灵协助攻击，变形与击飞保护",
+"confidence": "medium"
+},
+"119": {
+"id": "119",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman"
+],
+"note": "接斧强化普攻，崇拜决定处决线",
+"confidence": "high"
+},
+"120": {
+"id": "120",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "移速转攻击，冲锋恐惧与范围回血",
+"confidence": "high"
+},
+"121": {
+"id": "121",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"stealth",
+"burst"
+],
+"roles": [
+"assassin"
+],
+"note": "孤立增伤，隐身强化攻击与跳跃",
+"confidence": "high"
+},
+"122": {
+"id": "122",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"true_dmg",
+"sustained_dmg",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "叠出血增攻击，外圈回血大招重置",
+"confidence": "medium"
+},
+"126": {
+"id": "126",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"transform"
+],
+"roles": [
+"fighter",
+"marksman"
+],
+"note": "锤炮切换，强化远程炮与快速攻击",
+"confidence": "high"
+},
+"127": {
+"id": "127",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"blink",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "传送接范围束缚，冰封治疗或锁敌",
+"confidence": "high"
+},
+"131": {
+"id": "131",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "三击溅射，月光刷新突进拉拽爆发",
+"confidence": "high"
+},
+"133": {
+"id": "133",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "标记强化普攻，突进后翻拉开距离",
+"confidence": "medium"
+},
+"134": {
+"id": "134",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"true_dmg",
+"execute",
+"burst",
+"peel"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "碎晶强化技能，推球晕眩与处决",
+"confidence": "high"
+},
+"136": {
+"id": "136",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"sustained_dmg",
+"stacking"
+],
+"roles": [
+"mage"
+],
+"note": "星尘永久强化，龙息黑洞与星落",
+"confidence": "medium"
+},
+"141": {
+"id": "141",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"burst",
+"transform"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "形态决定吸血或爆发，穿墙裂体",
+"confidence": "high"
+},
+"142": {
+"id": "142",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"blink",
+"hard_cc",
+"poke",
+"burst"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "飞弹距离增伤，催眠配合折返闪烁",
+"confidence": "high"
+},
+"143": {
+"id": "143",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"sustained_dmg",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "种子生长植物，藤蔓束缚范围击飞",
+"confidence": "high"
+},
+"145": {
+"id": "145",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"dash",
+"aoe",
+"stealth",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "普攻叠电浆，技能进化隐身突进",
+"confidence": "high"
+},
+"147": {
+"id": "147",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"ally_heal",
+"hard_cc",
+"aoe",
+"poke",
+"peel"
+],
+"roles": [
+"mage",
+"enchanter",
+"catcher"
+],
+"note": "双重施法，群体护盾治疗与魅惑",
+"confidence": "medium"
+},
+"150": {
+"id": "150",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "怒满变身，跳跃推墙与范围晕眩",
+"confidence": "high"
+},
+"154": {
+"id": "154",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "吸收粘液回血，弹射击飞并分裂复生",
+"confidence": "high"
+},
+"157": {
+"id": "157",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"blink",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "普攻收益强化剑技，击飞接闪烁追击",
+"confidence": "high"
+},
+"161": {
+"id": "161",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"true_dmg",
+"poke",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "技能三次命中触发真实伤害",
+"confidence": "high"
+},
+"163": {
+"id": "163",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"peel"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "岩突配合雷区限制敌方位移",
+"confidence": "medium"
+},
+"164": {
+"id": "164",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "强化普攻配合钩索突进锁定目标",
+"confidence": "high"
+},
+"166": {
+"id": "166",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"dash",
+"aoe",
+"stealth",
+"pct_hp_dmg",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "双重射击与摆荡输出，击杀恶人复活队友",
+"confidence": "medium"
+},
+"200": {
+"id": "200",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline",
+"stacking",
+"summon",
+"transform"
+],
+"roles": [
+"fighter"
+],
+"note": "永久积累攻速，变身并召唤虚空鱼",
+"confidence": "high"
+},
+"201": {
+"id": "201",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "普攻协同叠晕，举盾拦截飞行道具",
+"confidence": "high"
+},
+"202": {
+"id": "202",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"poke",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "第四发强化暴击，远程禁锢与斩杀",
+"confidence": "high"
+},
+"203": {
+"id": "203",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"ally_heal",
+"dash",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"peel",
+"stacking",
+"summon"
+],
+"roles": [
+"marksman"
+],
+"note": "狩猎永久成长，领域免死并治疗",
+"confidence": "high"
+},
+"221": {
+"id": "221",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"soft_cc",
+"aoe",
+"poke",
+"sustained_dmg"
+],
+"roles": [
+"marksman"
+],
+"note": "技能视作攻击，超负荷连锁持续输出",
+"confidence": "high"
+},
+"222": {
+"id": "222",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman"
+],
+"note": "切换枪炮持续输出，飞弹惩罚残血",
+"confidence": "high"
+},
+"223": {
+"id": "223",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "灰色生命转盾，吞噬保护队友",
+"confidence": "medium"
+},
+"233": {
+"id": "233",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "狂暴追击强化普攻，流血伤害回血",
+"confidence": "high"
+},
+"234": {
+"id": "234",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"blink",
+"hard_cc",
+"aoe",
+"stealth",
+"pct_hp_dmg",
+"execute",
+"burst",
+"sustained_dmg",
+"transform"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "百分比攻击特效，夺取敌人躯体续战",
+"confidence": "high"
+},
+"235": {
+"id": "235",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"ally_shield",
+"ally_heal",
+"hard_cc",
+"aoe",
+"stealth",
+"poke",
+"sustained_dmg",
+"peel",
+"stacking"
+],
+"roles": [
+"marksman",
+"enchanter"
+],
+"note": "收集黑雾成长，远程治疗护盾支援",
+"confidence": "high"
+},
+"236": {
+"id": "236",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"dash",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "技能衔接双发普攻，攻击缩短冲刺冷却",
+"confidence": "high"
+},
+"238": {
+"id": "238",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"blink",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"summon"
+],
+"roles": [
+"assassin"
+],
+"note": "影分身复制技能，换位配合印记爆发",
+"confidence": "high"
+},
+"240": {
+"id": "240",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter"
+],
+"note": "骑乘切换技能，冲锋护盾配合连击",
+"confidence": "medium"
+},
+"245": {
+"id": "245",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"dash",
+"blink",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"engage"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "三次命中爆发，时空回溯回血",
+"confidence": "high"
+},
+"246": {
+"id": "246",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"engage"
+],
+"roles": [
+"assassin"
+],
+"note": "元素附魔配合突进，引爆元素群体晕眩",
+"confidence": "medium"
+},
+"254": {
+"id": "254",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "破甲强化攻击，定向突进击飞目标",
+"confidence": "high"
+},
+"266": {
+"id": "266",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter"
+],
+"note": "三段范围挥击，伤害治疗支撑近战",
+"confidence": "high"
+},
+"267": {
+"id": "267",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"ally_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel"
+],
+"roles": [
+"enchanter",
+"mage"
+],
+"note": "弹射治疗增益队友，泡泡怒涛控制",
+"confidence": "high"
+},
+"268": {
+"id": "268",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"mage",
+"marksman"
+],
+"note": "沙兵代替普攻，护盾突进配合推墙",
+"confidence": "high"
+},
+"350": {
+"id": "350",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"self_heal",
+"ally_heal",
+"dash",
+"soft_cc",
+"aoe",
+"poke",
+"peel"
+],
+"roles": [
+"enchanter"
+],
+"note": "附身友军提供护盾治疗与攻击增益",
+"confidence": "high"
+},
+"360": {
+"id": "360",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman",
+"assassin"
+],
+"note": "攻击技能交替连招，近身范围扫射",
+"confidence": "high"
+},
+"412": {
+"id": "412",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline",
+"stacking"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "钩链抓人，灯笼护盾救援队友",
+"confidence": "high"
+},
+"420": {
+"id": "420",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"aoe",
+"sustained_dmg",
+"frontline",
+"summon"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "召唤触手集火，命中英雄回复生命",
+"confidence": "high"
+},
+"421": {
+"id": "421",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"burst",
+"engage",
+"frontline",
+"transform"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "遁地切换技能，满怒噬咬附加真伤",
+"confidence": "high"
+},
+"427": {
+"id": "427",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"hard_cc",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"enchanter",
+"catcher"
+],
+"note": "护盾爆炸减速，召唤小菊协同作战",
+"confidence": "high"
+},
+"429": {
+"id": "429",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"burst",
+"sustained_dmg",
+"engage",
+"peel",
+"summon"
+],
+"roles": [
+"marksman"
+],
+"note": "攻击伴随位移，积累长矛后撕裂",
+"confidence": "high"
+},
+"432": {
+"id": "432",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"stacking",
+"summon"
+],
+"roles": [
+"enchanter",
+"catcher"
+],
+"note": "收集调和之音强化普攻，凝滞控场",
+"confidence": "medium"
+},
+"497": {
+"id": "497",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"ally_heal",
+"dash",
+"hard_cc",
+"engage",
+"peel"
+],
+"roles": [
+"catcher",
+"enchanter"
+],
+"note": "灵活穿梭护盾队友，击飞魅惑开团",
+"confidence": "high"
+},
+"498": {
+"id": "498",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"marksman"
+],
+"note": "强化普攻铺设羽毛，召回禁锢敌人",
+"confidence": "high"
+},
+"516": {
+"id": "516",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"tank"
+],
+"note": "强化双抗，撞墙与元素冲锋击飞",
+"confidence": "high"
+},
+"517": {
+"id": "517",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"mage",
+"assassin"
+],
+"note": "技能强化范围普攻，并窃取敌方大招",
+"confidence": "medium"
+},
+"518": {
+"id": "518",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"aoe",
+"poke",
+"burst",
+"engage",
+"peel",
+"summon",
+"transform"
+],
+"roles": [
+"mage",
+"catcher"
+],
+"note": "假扮单位接近敌人，范围击飞晕眩",
+"confidence": "high"
+},
+"523": {
+"id": "523",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"sustained_dmg",
+"summon"
+],
+"roles": [
+"marksman"
+],
+"note": "轮换五种武器，攻击技能随武器变化",
+"confidence": "medium"
+},
+"526": {
+"id": "526",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline",
+"transform"
+],
+"roles": [
+"tank",
+"catcher"
+],
+"note": "骑乘披甲切换，破盾晕眩与磁力聚敌",
+"confidence": "medium"
+},
+"555": {
+"id": "555",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"blink",
+"hard_cc",
+"stealth",
+"execute",
+"burst",
+"engage"
+],
+"roles": [
+"assassin",
+"catcher"
+],
+"note": "伪装钩拉晕眩，闪烁处决分享金币",
+"confidence": "high"
+},
+"711": {
+"id": "711",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"poke",
+"burst",
+"engage",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "强化技能恐惧断冲刺，标记后突进",
+"confidence": "high"
+},
+"777": {
+"id": "777",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"blink",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "普攻混合伤害，灵体回返追加伤害",
+"confidence": "high"
+},
+"799": {
+"id": "799",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"blink",
+"hard_cc",
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "施法后冲刺强化攻击，瞬移压制目标",
+"confidence": "high"
+},
+"800": {
+"id": "800",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"execute",
+"burst",
+"sustained_dmg",
+"peel"
+],
+"roles": [
+"mage"
+],
+"note": "反弹敌方弹体，叠加残影后处决",
+"confidence": "high"
+},
+"804": {
+"id": "804",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"transform"
+],
+"roles": [
+"marksman"
+],
+"note": "强化攻击散播伤害，超凡形态升级技能",
+"confidence": "high"
+},
+"805": {
+"id": "805",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"blink",
+"aoe",
+"execute",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"assassin",
+"mage"
+],
+"note": "攻击引爆印记，传送突进并尝试处决",
+"confidence": "medium"
+},
+"875": {
+"id": "875",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_shield",
+"self_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"burst",
+"sustained_dmg",
+"engage",
+"peel",
+"frontline"
+],
+"roles": [
+"fighter",
+"tank"
+],
+"note": "双拳持续攻击，承伤转盾并轰出真伤",
+"confidence": "high"
+},
+"876": {
+"id": "876",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"hard_cc",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"poke",
+"burst",
+"sustained_dmg",
+"engage"
+],
+"roles": [
+"fighter",
+"mage"
+],
+"note": "技能附加生命值伤害，梦尘群体催眠",
+"confidence": "high"
+},
+"887": {
+"id": "887",
+"attacks": 2,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"soft_cc",
+"aoe",
+"pct_hp_dmg",
+"true_dmg",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"fighter"
+],
+"note": "攻击附加生命值伤害，中央剪切真伤",
+"confidence": "high"
+},
+"888": {
+"id": "888",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"ally_shield",
+"hard_cc",
+"soft_cc",
+"engage",
+"peel"
+],
+"roles": [
+"enchanter",
+"catcher"
+],
+"note": "护盾救援队友，波纹令敌军狂暴",
+"confidence": "high"
+},
+"893": {
+"id": "893",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"self_heal",
+"dash",
+"blink",
+"soft_cc",
+"aoe",
+"stealth",
+"burst",
+"summon"
+],
+"roles": [
+"mage",
+"assassin"
+],
+"note": "跳跃隐形并抽离灵物，界域内传送",
+"confidence": "medium"
+},
+"895": {
+"id": "895",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"dash",
+"hard_cc",
+"aoe",
+"sustained_dmg",
+"engage",
+"peel"
+],
+"roles": [
+"fighter",
+"assassin"
+],
+"note": "延伸普攻距离，突进聚敌并共享闪避",
+"confidence": "medium"
+},
+"897": {
+"id": "897",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"ally_shield",
+"dash",
+"hard_cc",
+"soft_cc",
+"aoe",
+"engage",
+"peel",
+"frontline",
+"transform"
+],
+"roles": [
+"tank",
+"fighter"
+],
+"note": "护盾驰援控敌，全盛姿态牺牲防御",
+"confidence": "medium"
+},
+"901": {
+"id": "901",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"sustained_dmg",
+"stacking"
+],
+"roles": [
+"marksman",
+"mage"
+],
+"note": "积累研习强化技能，飞行越过地形",
+"confidence": "medium"
+},
+"902": {
+"id": "902",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"ally_shield",
+"ally_heal",
+"hard_cc",
+"soft_cc",
+"aoe",
+"peel"
+],
+"roles": [
+"enchanter"
+],
+"note": "治疗护盾强化队友，大招净化控制",
+"confidence": "high"
+},
+"904": {
+"id": "904",
+"attacks": 2,
+"abilities": 1,
+"has": [
+"self_heal",
+"dash",
+"hard_cc",
+"aoe",
+"burst",
+"sustained_dmg",
+"engage",
+"frontline"
+],
+"roles": [
+"fighter"
+],
+"note": "强化攻击治疗击飞，果决叠满可复活",
+"confidence": "high"
+},
+"910": {
+"id": "910",
+"attacks": 0,
+"abilities": 2,
+"has": [
+"soft_cc",
+"aoe",
+"burst",
+"sustained_dmg"
+],
+"roles": [
+"mage"
+],
+"note": "技能组合触发落款，大招扩散减速爆炸",
+"confidence": "low"
+},
+"950": {
+"id": "950",
+"attacks": 1,
+"abilities": 2,
+"has": [
+"self_shield",
+"dash",
+"aoe",
+"burst",
+"sustained_dmg",
+"summon"
+],
+"roles": [
+"assassin",
+"fighter"
+],
+"note": "狗群协同流血追击，击杀后再次突进",
+"confidence": "high"
+}
+}

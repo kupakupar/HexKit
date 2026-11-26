@@ -1,0 +1,4814 @@
+{
+ "1001": {
+  "id": "1001",
+  "needs": [],
+  "gives": [
+   "adaptive",
+   "armor",
+   "mr",
+   "size",
+   "tenacity"
+  ],
+  "good_vs": [
+   "cc_heavy"
+  ],
+  "team_adds": [
+   "frontline",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "造成或承受伤害叠层获得多项属性",
+  "confidence": "high"
+ },
+ "1002": {
+  "id": "1002",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得装备急速，缩短装备技能冷却",
+  "confidence": "high"
+ },
+ "1004": {
+  "id": "1004",
+  "needs": [
+   "abilities",
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "haste",
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "封印大招，提升技能伤害及治疗护盾",
+  "confidence": "high"
+ },
+ "1005": {
+  "id": "1005",
+  "needs": [
+   "heal_giver",
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "move_speed",
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "向残血友军加速，目标越残治疗盾越强",
+  "confidence": "high"
+ },
+ "1006": {
+  "id": "1006",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "mobility",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "召唤师技能使你不可选取并突进八击",
+  "confidence": "high"
+ },
+ "1007": {
+  "id": "1007",
+  "needs": [],
+  "gives": [
+   "ad"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击力提升百分之二十",
+  "confidence": "high"
+ },
+ "1011": {
+  "id": "1011",
+  "needs": [
+   "ult"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施放大招后免疫伤害两秒",
+  "confidence": "high"
+ },
+ "1013": {
+  "id": "1013",
+  "needs": [],
+  "gives": [
+   "hp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得一千五生命值，造成伤害降低",
+  "confidence": "high"
+ },
+ "1015": {
+  "id": "1015",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗与生命回复转为最近敌人的伤害",
+  "confidence": "high"
+ },
+ "1018": {
+  "id": "1018",
+  "needs": [
+   "cc"
+  ],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "定身或缚地敌方英雄后获得护盾",
+  "confidence": "high"
+ },
+ "1019": {
+  "id": "1019",
+  "needs": [
+   "dash"
+  ],
+  "gives": [
+   "haste",
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "位移类技能获得一百七十五技能急速",
+  "confidence": "high"
+ },
+ "1020": {
+  "id": "1020",
+  "needs": [
+   "low_hp"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "跌至半血以下时持续回复最大生命值",
+  "confidence": "high"
+ },
+ "1022": {
+  "id": "1022",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得百分之六十攻击速度",
+  "confidence": "high"
+ },
+ "1025": {
+  "id": "1025",
+  "needs": [],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg",
+   "aoe",
+   "burst"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "阵亡爆炸造成范围最大生命值真实伤害",
+  "confidence": "high"
+ },
+ "1026": {
+  "id": "1026",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "移速高于目标时按差值提高伤害",
+  "confidence": "high"
+ },
+ "1027": {
+  "id": "1027",
+  "needs": [
+   "dash"
+  ],
+  "gives": [
+   "aoe",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "位移留下轨迹，延迟爆炸造成物理伤害",
+  "confidence": "high"
+ },
+ "1028": {
+  "id": "1028",
+  "needs": [],
+  "gives": [],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "伤害叠加短时护甲及魔抗击碎",
+  "confidence": "high"
+ },
+ "1029": {
+  "id": "1029",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能可施加攻击特效，目标有触发冷却",
+  "confidence": "high"
+ },
+ "1030": {
+  "id": "1030",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "按法术强度的百分之三十获得技能急速",
+  "confidence": "high"
+ },
+ "1034": {
+  "id": "1034",
+  "needs": [],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "每三十秒获得格挡下一敌方技能的护盾",
+  "confidence": "high"
+ },
+ "1036": {
+  "id": "1036",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg",
+   "pct_hp_dmg"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击叠加按最大生命值造成伤害的灼烧",
+  "confidence": "high"
+ },
+ "1037": {
+  "id": "1037",
+  "needs": [
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗和护盾强度提升百分之二十",
+  "confidence": "high"
+ },
+ "1038": {
+  "id": "1038",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [
+   "gold",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "先手增伤赚金币，伤害残血英雄收灵魂",
+  "confidence": "high"
+ },
+ "1041": {
+  "id": "1041",
+  "needs": [],
+  "gives": [
+   "size",
+   "hp",
+   "adaptive"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "体型变大并提升生命值与适应之力",
+  "confidence": "high"
+ },
+ "1044": {
+  "id": "1044",
+  "needs": [
+   "cc"
+  ],
+  "gives": [
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "已有减速额外降低目标七十五移速",
+  "confidence": "high"
+ },
+ "1045": {
+  "id": "1045",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "sustained_dmg",
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能叠灼烧，灼烧伤害返还基础技能冷却",
+  "confidence": "high"
+ },
+ "1046": {
+  "id": "1046",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能或攻击命中敌人时造成额外伤害",
+  "confidence": "high"
+ },
+ "1047": {
+  "id": "1047",
+  "needs": [],
+  "gives": [
+   "crit"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得百分之五十暴击几率",
+  "confidence": "high"
+ },
+ "1048": {
+  "id": "1048",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "crit",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率并允许技能伤害暴击",
+  "confidence": "high"
+ },
+ "1051": {
+  "id": "1051",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "每第四次攻击发射四枚魔法伤害飞弹",
+  "confidence": "high"
+ },
+ "1053": {
+  "id": "1053",
+  "needs": [],
+  "gives": [
+   "random_stats",
+   "size",
+   "adaptive",
+   "hp",
+   "haste",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "重生随机变大增生命伤害或变小增急速移速",
+  "confidence": "high"
+ },
+ "1054": {
+  "id": "1054",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "ap",
+   "ad"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击叠法强，技能伤害叠攻击力，持续五秒",
+  "confidence": "high"
+ },
+ "1056": {
+  "id": "1056",
+  "needs": [
+   "mana"
+  ],
+  "gives": [
+   "hp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得相当于一半法力值的最大生命值",
+  "confidence": "high"
+ },
+ "1057": {
+  "id": "1057",
+  "needs": [],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "脱离战斗后获得短时护盾",
+  "confidence": "high"
+ },
+ "1058": {
+  "id": "1058",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击特效使各技能冷却缩短一点二五秒",
+  "confidence": "high"
+ },
+ "1060": {
+  "id": "1060",
+  "needs": [],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "伤害敌方英雄后回复生命与法力",
+  "confidence": "high"
+ },
+ "1061": {
+  "id": "1061",
+  "needs": [],
+  "gives": [
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "每七秒自动投回力镖伤害命中的敌人",
+  "confidence": "high"
+ },
+ "1062": {
+  "id": "1062",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得三个随机龙魂，具体效果未说明",
+  "confidence": "low"
+ },
+ "1063": {
+  "id": "1063",
+  "needs": [
+   "dash"
+  ],
+  "gives": [
+   "armor",
+   "mr"
+  ],
+  "good_vs": [
+   "ad_heavy",
+   "ap_heavy"
+  ],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "位移后叠加双抗，最多五层，定时重置",
+  "confidence": "high"
+ },
+ "1067": {
+  "id": "1067",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "使用指定技能回血，具体技能名缺失",
+  "confidence": "low"
+ },
+ "1068": {
+  "id": "1068",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得六十技能急速",
+  "confidence": "high"
+ },
+ "1071": {
+  "id": "1071",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "range"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "增加攻击距离",
+  "confidence": "high"
+ },
+ "1072": {
+  "id": "1072",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能标记敌人，友军下次命中触发魔法伤害",
+  "confidence": "high"
+ },
+ "1073": {
+  "id": "1073",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "位移或离开潜行后短暂获得大量移速",
+  "confidence": "high"
+ },
+ "1074": {
+  "id": "1074",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击削减目标伤害与体型",
+  "confidence": "high"
+ },
+ "1076": {
+  "id": "1076",
+  "needs": [
+   "ally_buffs"
+  ],
+  "gives": [
+   "true_dmg",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "增益友军时伤害并减速其附近敌人",
+  "confidence": "high"
+ },
+ "1077": {
+  "id": "1077",
+  "needs": [],
+  "gives": [
+   "crit",
+   "lifesteal",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率，暴击伤害部分治疗自身",
+  "confidence": "high"
+ },
+ "1079": {
+  "id": "1079",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "attack_speed",
+   "adaptive",
+   "heal",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击英雄叠攻速与适应之力，满层回血增伤",
+  "confidence": "high"
+ },
+ "1080": {
+  "id": "1080",
+  "needs": [
+   "takes_damage"
+  ],
+  "gives": [
+   "crit"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率，并按暴击几率概率减伤",
+  "confidence": "high"
+ },
+ "1081": {
+  "id": "1081",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "move_speed",
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击叠短时移速，并按移速获得攻速",
+  "confidence": "high"
+ },
+ "1084": {
+  "id": "1084",
+  "needs": [],
+  "gives": [],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得百分之十八护甲穿透与法术穿透",
+  "confidence": "high"
+ },
+ "1087": {
+  "id": "1087",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "aoe",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击额外目标，造成削减伤害并施加特效",
+  "confidence": "high"
+ },
+ "1088": {
+  "id": "1088",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施放大招后刷新大招，有独立触发冷却",
+  "confidence": "high"
+ },
+ "1092": {
+  "id": "1092",
+  "needs": [],
+  "gives": [
+   "crit",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率，装备和持续伤害可以暴击",
+  "confidence": "high"
+ },
+ "1095": {
+  "id": "1095",
+  "needs": [
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "armor",
+   "mr"
+  ],
+  "good_vs": [
+   "ad_heavy",
+   "ap_heavy"
+  ],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗和护盾使目标获得三秒双抗加成",
+  "confidence": "high"
+ },
+ "1097": {
+  "id": "1097",
+  "needs": [],
+  "gives": [
+   "ap"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得法术强度",
+  "confidence": "high"
+ },
+ "1098": {
+  "id": "1098",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "按技能急速的百分之七十获得移速",
+  "confidence": "high"
+ },
+ "1103": {
+  "id": "1103",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定技能获得一百急速，技能名缺失",
+  "confidence": "low"
+ },
+ "1104": {
+  "id": "1104",
+  "needs": [],
+  "gives": [
+   "size",
+   "hp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "仅召唤物提升体型、生命值和伤害",
+  "confidence": "high"
+ },
+ "1105": {
+  "id": "1105",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得翻倍移速，受伤后失效六秒",
+  "confidence": "high"
+ },
+ "1112": {
+  "id": "1112",
+  "needs": [
+   "ult"
+  ],
+  "gives": [],
+  "good_vs": [
+   "cc_heavy"
+  ],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "使用大招后获得三秒控制免疫",
+  "confidence": "high"
+ },
+ "1113": {
+  "id": "1113",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "非大招从六百码外造成伤害返还技能冷却",
+  "confidence": "high"
+ },
+ "1115": {
+  "id": "1115",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "range"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "增加攻击距离",
+  "confidence": "high"
+ },
+ "1116": {
+  "id": "1116",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "mobility",
+   "summoner_cd"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "闪现有三层充能，每一百二十秒全补满",
+  "confidence": "high"
+ },
+ "1118": {
+  "id": "1118",
+  "needs": [
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "crit",
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率，治疗护盾可暴击提升数额",
+  "confidence": "high"
+ },
+ "1129": {
+  "id": "1129",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击附加按法术强度计算的物理伤害",
+  "confidence": "high"
+ },
+ "1133": {
+  "id": "1133",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能伤害发射三枚按飞行距离增强的真伤弹",
+  "confidence": "high"
+ },
+ "1134": {
+  "id": "1134",
+  "needs": [
+   "attacks",
+   "ranged"
+  ],
+  "gives": [
+   "ad",
+   "hp",
+   "attack_speed",
+   "lifesteal",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "frontline",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "转为近战并增多项属性，损失射程越多越强",
+  "confidence": "high"
+ },
+ "1136": {
+  "id": "1136",
+  "needs": [
+   "cc",
+   "stacking"
+  ],
+  "gives": [
+   "adaptive"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "定身或缚地叠适应之力，阵亡损失半数",
+  "confidence": "high"
+ },
+ "1138": {
+  "id": "1138",
+  "needs": [],
+  "gives": [
+   "omnivamp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得百分之十五全能吸血",
+  "confidence": "high"
+ },
+ "1141": {
+  "id": "1141",
+  "needs": [
+   "heal_giver",
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "对友军施加的治疗与护盾增强百分之三十",
+  "confidence": "high"
+ },
+ "1149": {
+  "id": "1149",
+  "needs": [
+   "cc"
+  ],
+  "gives": [
+   "aoe",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "frontline",
+   "peel",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "定身触发防御爆炸及减速，降低敌人对友伤害",
+  "confidence": "high"
+ },
+ "1150": {
+  "id": "1150",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定技能获得一百急速，技能名缺失",
+  "confidence": "low"
+ },
+ "1151": {
+  "id": "1151",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定技能获得一百急速，技能名缺失",
+  "confidence": "low"
+ },
+ "1152": {
+  "id": "1152",
+  "needs": [
+   "item:心之钢",
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "心之钢达到三百层后层数乘三",
+  "confidence": "high"
+ },
+ "1154": {
+  "id": "1154",
+  "needs": [
+   "kills",
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "完成参与击杀任务获得金铲铲，属性未说明",
+  "confidence": "low"
+ },
+ "1156": {
+  "id": "1156",
+  "needs": [
+   "item:灭世者的死亡之帽",
+   "item:中娅沙漏",
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "先得大棒，持帽与沙漏后获任务装备",
+  "confidence": "low"
+ },
+ "1170": {
+  "id": "1170",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "range"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "增加攻击距离",
+  "confidence": "high"
+ },
+ "1180": {
+  "id": "1180",
+  "needs": [],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "每点法强提供三点盾，阵亡或耗尽后重置",
+  "confidence": "high"
+ },
+ "1181": {
+  "id": "1181",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "普攻附加自身最大生命值比例物理伤害",
+  "confidence": "high"
+ },
+ "1187": {
+  "id": "1187",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "burst",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "闪现引发伤害减速爆炸，阵亡重置",
+  "confidence": "high"
+ },
+ "1194": {
+  "id": "1194",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "大招伤害使敌人变形两秒",
+  "confidence": "high"
+ },
+ "1195": {
+  "id": "1195",
+  "needs": [],
+  "gives": [
+   "move_speed",
+   "size"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "缩小并加速，对更大体型敌人增伤",
+  "confidence": "high"
+ },
+ "1204": {
+  "id": "1204",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "技能永久层数获取翻倍，具体收益未明",
+  "confidence": "low"
+ },
+ "1205": {
+  "id": "1205",
+  "needs": [],
+  "gives": [
+   "ap"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "额外攻击力转法强，并提升法强",
+  "confidence": "high"
+ },
+ "1206": {
+  "id": "1206",
+  "needs": [],
+  "gives": [
+   "ad"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "法强转额外攻击力，并提升攻击力",
+  "confidence": "high"
+ },
+ "1211": {
+  "id": "1211",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施放大招后储存部分伤害，延迟引爆",
+  "confidence": "high"
+ },
+ "1214": {
+  "id": "1214",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "仅旋转类技能获得急速和伤害提升",
+  "confidence": "high"
+ },
+ "1220": {
+  "id": "1220",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击英雄发射五弹，飞行越远伤害越高",
+  "confidence": "high"
+ },
+ "1225": {
+  "id": "1225",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "attack_speed",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击追加削弱攻击特效的箭矢并加攻速",
+  "confidence": "high"
+ },
+ "1237": {
+  "id": "1237",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得随机黄金强化，具体效果未知",
+  "confidence": "low"
+ },
+ "1238": {
+  "id": "1238",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得随机棱彩强化，具体效果未知",
+  "confidence": "low"
+ },
+ "1243": {
+  "id": "1243",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得两个随机强化，具体效果未知",
+  "confidence": "low"
+ },
+ "1301": {
+  "id": "1301",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "周期性使自身和附近友军免疫伤害",
+  "confidence": "high"
+ },
+ "1305": {
+  "id": "1305",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得移动速度和减速抗性",
+  "confidence": "high"
+ },
+ "1308": {
+  "id": "1308",
+  "needs": [],
+  "gives": [
+   "move_speed",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "自动加速并召唤烈焰攻击最近可见英雄",
+  "confidence": "high"
+ },
+ "1310": {
+  "id": "1310",
+  "needs": [
+   "summoner",
+   "attacks"
+  ],
+  "gives": [
+   "mobility",
+   "stealth",
+   "burst",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "传送隐身与背击增伤，阵亡伤害类型冲突",
+  "confidence": "low"
+ },
+ "1311": {
+  "id": "1311",
+  "needs": [
+   "mana",
+   "abilities"
+  ],
+  "gives": [
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "法耗翻倍，最大法力提升技能伤害治疗护盾",
+  "confidence": "high"
+ },
+ "1314": {
+  "id": "1314",
+  "needs": [],
+  "gives": [
+   "adaptive"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得护盾时短暂获得适应之力",
+  "confidence": "high"
+ },
+ "1315": {
+  "id": "1315",
+  "needs": [
+   "dash"
+  ],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "冲刺或闪烁后获得短暂护盾",
+  "confidence": "high"
+ },
+ "1318": {
+  "id": "1318",
+  "needs": [
+   "item:中娅沙漏",
+   "item:探索者的护臂",
+   "item:沃格勒特的巫师帽"
+  ],
+  "gives": [
+   "item_upgrade",
+   "move_speed",
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "中娅减冷却，三件装备凝滞可加速移动",
+  "confidence": "high"
+ },
+ "1319": {
+  "id": "1319",
+  "needs": [
+   "item:璀璨回响",
+   "item:日炎圣盾"
+  ],
+  "gives": [
+   "item_upgrade",
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "两件装备的献祭效果产金币，并获金币",
+  "confidence": "high"
+ },
+ "1320": {
+  "id": "1320",
+  "needs": [
+   "item:收集者",
+   "kills",
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade",
+   "execute",
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "收集者处决叠加处决阈值并额外产金币",
+  "confidence": "high"
+ },
+ "1322": {
+  "id": "1322",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "move_speed",
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "参与击杀后短暂提升移速和攻速",
+  "confidence": "high"
+ },
+ "1323": {
+  "id": "1323",
+  "needs": [
+   "cc"
+  ],
+  "gives": [
+   "burst",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "定身或缚地英雄召唤延迟范围伤害彗星",
+  "confidence": "high"
+ },
+ "1324": {
+  "id": "1324",
+  "needs": [
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "额外护甲魔抗转化为治疗和护盾强度",
+  "confidence": "high"
+ },
+ "1325": {
+  "id": "1325",
+  "needs": [],
+  "gives": [
+   "true_dmg"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "减少最大生命值，造成额外真实伤害",
+  "confidence": "high"
+ },
+ "1326": {
+  "id": "1326",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "move_speed",
+   "stealth"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "伤害敌人后三秒内参与击杀获得加速隐身",
+  "confidence": "high"
+ },
+ "1328": {
+  "id": "1328",
+  "needs": [
+   "attacks",
+   "crit"
+  ],
+  "gives": [
+   "crit",
+   "attack_speed",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击率，普攻暴击叠加短暂攻速",
+  "confidence": "high"
+ },
+ "1329": {
+  "id": "1329",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd",
+   "cc",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage",
+   "peel",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球减冷却、穿小兵并减速击飞增伤",
+  "confidence": "high"
+ },
+ "1331": {
+  "id": "1331",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "heal",
+   "shield",
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "peel",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "提升治疗护盾强度，传送友军并提供护盾",
+  "confidence": "high"
+ },
+ "1332": {
+  "id": "1332",
+  "needs": [
+   "low_hp"
+  ],
+  "gives": [
+   "ap",
+   "move_speed",
+   "omnivamp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "低血增法强移速吸血，施法消耗生命值",
+  "confidence": "high"
+ },
+ "1333": {
+  "id": "1333",
+  "needs": [
+   "low_hp"
+  ],
+  "gives": [
+   "shield",
+   "move_speed",
+   "size"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "低血触发衰减护盾、加速和缩小",
+  "confidence": "high"
+ },
+ "1335": {
+  "id": "1335",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "burst",
+   "gold",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "攻击或技能伤害英雄，追加伤害金币加速",
+  "confidence": "high"
+ },
+ "1336": {
+  "id": "1336",
+  "needs": [
+   "item:无尽之刃",
+   "attacks",
+   "crit"
+  ],
+  "gives": [
+   "gold",
+   "item_upgrade",
+   "crit"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "获金币，无尽暴击追加随暴击率变化的伤害",
+  "confidence": "high"
+ },
+ "1337": {
+  "id": "1337",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "携传说装备乘敌传送门，升级并获随机强化",
+  "confidence": "high"
+ },
+ "1339": {
+  "id": "1339",
+  "needs": [],
+  "gives": [
+   "heal",
+   "cc",
+   "sustained_dmg",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain",
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "持续激光治疗友军并伤害减速敌人",
+  "confidence": "high"
+ },
+ "1342": {
+  "id": "1342",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球减冷却，命中随机施放增益减益技能",
+  "confidence": "low"
+ },
+ "1343": {
+  "id": "1343",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "获得升级靴子，逐项完成任务换最终靴子",
+  "confidence": "high"
+ },
+ "1344": {
+  "id": "1344",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "shield",
+   "omnivamp",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施放大招获得最大生命护盾、吸血和加速",
+  "confidence": "high"
+ },
+ "1345": {
+  "id": "1345",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "pct_hp_dmg",
+   "burst",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "参与击杀引爆附近敌人当前生命并留减速区",
+  "confidence": "high"
+ },
+ "1347": {
+  "id": "1347",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得同时施放屏障与幽灵疾步的技能",
+  "confidence": "low"
+ },
+ "1348": {
+  "id": "1348",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得第二个闪现和召唤师技能急速",
+  "confidence": "high"
+ },
+ "1349": {
+  "id": "1349",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "大招减冷却，施放后刷新基础技能并加急速",
+  "confidence": "high"
+ },
+ "1353": {
+  "id": "1353",
+  "needs": [
+   "kills",
+   "stacking"
+  ],
+  "gives": [
+   "hp",
+   "size"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "参与击杀叠体型和最大生命，阵亡掉层",
+  "confidence": "high"
+ },
+ "1356": {
+  "id": "1356",
+  "needs": [
+   "crit"
+  ],
+  "gives": [
+   "crit",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击率，暴击触发魔法伤害飞弹",
+  "confidence": "high"
+ },
+ "1358": {
+  "id": "1358",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd",
+   "true_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球加真实伤害，弹墙增大增伤并减冷却",
+  "confidence": "high"
+ },
+ "1361": {
+  "id": "1361",
+  "needs": [
+   "item:日炎圣盾",
+   "item:璀璨回响",
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "获斑比熔渣，集齐两件装备合成虚空献祭",
+  "confidence": "high"
+ },
+ "1372": {
+  "id": "1372",
+  "needs": [],
+  "gives": [
+   "move_speed",
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "靠近标记友军加速并提升治疗护盾强度",
+  "confidence": "high"
+ },
+ "1373": {
+  "id": "1373",
+  "needs": [
+   "kills",
+   "stacking"
+  ],
+  "gives": [
+   "size",
+   "haste",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "参与击杀叠缩小、急速和移速，阵亡掉层",
+  "confidence": "high"
+ },
+ "1375": {
+  "id": "1375",
+  "needs": [
+   "cc",
+   "stacking"
+  ],
+  "gives": [
+   "hp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "定身敌方英雄永久增加最大生命值",
+  "confidence": "high"
+ },
+ "1379": {
+  "id": "1379",
+  "needs": [
+   "attacks",
+   "item:花晓之剑"
+  ],
+  "gives": [
+   "attack_speed",
+   "heal",
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得攻速，攻击英雄提升花晓之剑治疗",
+  "confidence": "high"
+ },
+ "1384": {
+  "id": "1384",
+  "needs": [],
+  "gives": [
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "立即获得1750金币",
+  "confidence": "high"
+ },
+ "1386": {
+  "id": "1386",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "mobility",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "替换召唤师技能，钩住地形摆荡自动攻击",
+  "confidence": "high"
+ },
+ "1388": {
+  "id": "1388",
+  "needs": [
+   "kills",
+   "stacking"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "获得技能急速，参与击杀继续叠加急速",
+  "confidence": "high"
+ },
+ "1389": {
+  "id": "1389",
+  "needs": [],
+  "gives": [
+   "adaptive"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "提升适应之力并强化附近友方小兵",
+  "confidence": "high"
+ },
+ "1390": {
+  "id": "1390",
+  "needs": [
+   "abilities",
+   "stacking"
+  ],
+  "gives": [
+   "ap"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "技能伤害敌人永久叠法强，第二张自带法强",
+  "confidence": "high"
+ },
+ "1392": {
+  "id": "1392",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd",
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球减冷却，雪球冲刺后短暂免疫伤害",
+  "confidence": "high"
+ },
+ "1400": {
+  "id": "1400",
+  "needs": [],
+  "gives": [
+   "burst",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "阵亡向击杀者发车，伤害沿途所有敌人",
+  "confidence": "high"
+ },
+ "1401": {
+  "id": "1401",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "hp",
+   "size",
+   "cc",
+   "aoe"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "frontline",
+   "peel",
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "召唤师技能增大体型生命并击飞附近敌人",
+  "confidence": "high"
+ },
+ "1402": {
+  "id": "1402",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获四个属性锻造器及下次额外刷新",
+  "confidence": "low"
+ },
+ "1403": {
+  "id": "1403",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获三个属性锻造器，具体属性未说明",
+  "confidence": "low"
+ },
+ "1404": {
+  "id": "1404",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获两个属性锻造器，具体属性未说明",
+  "confidence": "low"
+ },
+ "1406": {
+  "id": "1406",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "sustained_dmg",
+   "aoe",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "命中施加灼烧并掉油，油回血灼烧且可增强",
+  "confidence": "high"
+ },
+ "1409": {
+  "id": "1409",
+  "needs": [],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "伤敌发射积存魄罗，百分比真伤且满五击退",
+  "confidence": "high"
+ },
+ "1413": {
+  "id": "1413",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste",
+   "cc",
+   "aoe"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "frontline",
+   "peel",
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "大招获得减伤并嘲讽附近敌人，大招加急速",
+  "confidence": "high"
+ },
+ "1414": {
+  "id": "1414",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg",
+   "burst"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "召唤师技能延迟落下，造成最大生命真伤",
+  "confidence": "high"
+ },
+ "1415": {
+  "id": "1415",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "crit",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能伤害触发魔法飞弹，并获得暴击率",
+  "confidence": "high"
+ },
+ "1416": {
+  "id": "1416",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "burst",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击或伤害技能周期性触发连锁伤害减速",
+  "confidence": "high"
+ },
+ "1420": {
+  "id": "1420",
+  "needs": [],
+  "gives": [
+   "heal",
+   "shield",
+   "move_speed"
+  ],
+  "good_vs": [
+   "poke"
+  ],
+  "team_adds": [
+   "sustain",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "自动交替施放友军治疗护盾和移速光环",
+  "confidence": "high"
+ },
+ "1421": {
+  "id": "1421",
+  "needs": [],
+  "gives": [
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "周期性获得接触敌人时施加魅惑的效果",
+  "confidence": "high"
+ },
+ "1424": {
+  "id": "1424",
+  "needs": [],
+  "gives": [
+   "heal",
+   "pct_hp_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "消失信号发射飞弹伤敌治友，含已损生命项",
+  "confidence": "medium"
+ },
+ "1996": {
+  "id": "1996",
+  "needs": [],
+  "gives": [
+   "item_upgrade",
+   "pct_hp_dmg",
+   "heal",
+   "gold"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank",
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "咒刃追加目标生命比例伤害和自疗，并获金币",
+  "confidence": "high"
+ },
+ "2003": {
+  "id": "2003",
+  "needs": [],
+  "gives": [
+   "move_speed",
+   "sustained_dmg",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "frontline",
+   "peel",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "变身减伤加速，反复弹跳伤害并击退敌人",
+  "confidence": "high"
+ },
+ "2004": {
+  "id": "2004",
+  "needs": [
+   "heal_giver",
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "burst",
+   "aoe",
+   "execute"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗护盾赐福友军，其伤害蓄满后冲击处决",
+  "confidence": "high"
+ },
+ "2005": {
+  "id": "2005",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "move_speed",
+   "sustained_dmg",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "不同攻击技能伤敌叠评价，满级自动范围射击",
+  "confidence": "high"
+ },
+ "2006": {
+  "id": "2006",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "execute",
+   "heal",
+   "cc",
+   "burst",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击技能处决低血英雄，自疗击退并连锁爆炸",
+  "confidence": "high"
+ },
+ "2009": {
+  "id": "2009",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "crit",
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得随法术强度变化的暴击率和攻速",
+  "confidence": "high"
+ },
+ "2010": {
+  "id": "2010",
+  "needs": [
+   "attacks",
+   "crit"
+  ],
+  "gives": [
+   "crit",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击率，暴击追加一次攻击特效",
+  "confidence": "high"
+ },
+ "2016": {
+  "id": "2016",
+  "needs": [
+   "attacks",
+   "mana"
+  ],
+  "gives": [
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击特效耗蓝造成可暴击的魔法伤害",
+  "confidence": "high"
+ },
+ "2018": {
+  "id": "2018",
+  "needs": [],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得冷却缩减并将攻速转为技能急速",
+  "confidence": "high"
+ },
+ "2024": {
+  "id": "2024",
+  "needs": [
+   "crit"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "暴击几率转化为技能急速",
+  "confidence": "high"
+ },
+ "2026": {
+  "id": "2026",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "朝低血量敌人移动时获得额外移速",
+  "confidence": "high"
+ },
+ "2031": {
+  "id": "2031",
+  "needs": [],
+  "gives": [
+   "aoe",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "阵亡召唤提伯斯范围伤害并晕眩",
+  "confidence": "high"
+ },
+ "2032": {
+  "id": "2032",
+  "needs": [],
+  "gives": [
+   "aoe",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "阵亡后移动定位鲨鱼范围击飞伤害",
+  "confidence": "high"
+ },
+ "2034": {
+  "id": "2034",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "aoe",
+   "cc",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球携带鲨鱼减速并附着造成范围伤害",
+  "confidence": "high"
+ },
+ "2042": {
+  "id": "2042",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "进入草丛增伤，停留持续刷新",
+  "confidence": "high"
+ },
+ "2043": {
+  "id": "2043",
+  "needs": [],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "进入草丛回血，每个草丛独立冷却",
+  "confidence": "high"
+ },
+ "2046": {
+  "id": "2046",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "engage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "投喂魄罗解锁攻势，首波击飞敌人",
+  "confidence": "high"
+ },
+ "2054": {
+  "id": "2054",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能额外瞄准两人，技能名缺失",
+  "confidence": "low"
+ },
+ "2055": {
+  "id": "2055",
+  "needs": [
+   "abilities",
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "?",
+  "note": "技能命中任务增加飞弹，技能名缺失",
+  "confidence": "low"
+ },
+ "2062": {
+  "id": "2062",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "复制体再次施放指定技能，技能名缺失",
+  "confidence": "low"
+ },
+ "2063": {
+  "id": "2063",
+  "needs": [],
+  "gives": [
+   "hp",
+   "ap",
+   "ad",
+   "size"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "召唤师技能转移区域单位，自身获得属性",
+  "confidence": "high"
+ },
+ "2064": {
+  "id": "2064",
+  "needs": [],
+  "gives": [
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "施放指定技能向鼠标冲刺，技能名缺失",
+  "confidence": "low"
+ },
+ "2065": {
+  "id": "2065",
+  "needs": [],
+  "gives": [
+   "cc",
+   "aoe"
+  ],
+  "good_vs": [
+   "divers"
+  ],
+  "team_adds": [
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "施放指定技能恐惧周围敌人，技能名缺失",
+  "confidence": "low"
+ },
+ "2072": {
+  "id": "2072",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能飞弹分裂，技能名缺失",
+  "confidence": "low"
+ },
+ "2073": {
+  "id": "2073",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能伤害英雄回血，技能名缺失",
+  "confidence": "low"
+ },
+ "2076": {
+  "id": "2076",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "armor",
+   "mr"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能伤害英雄获得抗性，技能名缺失",
+  "confidence": "low"
+ },
+ "2077": {
+  "id": "2077",
+  "needs": [
+   "abilities",
+   "cc"
+  ],
+  "gives": [
+   "burst",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能定身或缚地增伤回血，技能名缺失",
+  "confidence": "low"
+ },
+ "2078": {
+  "id": "2078",
+  "needs": [
+   "abilities",
+   "cc"
+  ],
+  "gives": [
+   "aoe",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定击退技能碰撞追加击飞伤害，技能名缺失",
+  "confidence": "low"
+ },
+ "2080": {
+  "id": "2080",
+  "needs": [
+   "summoner"
+  ],
+  "gives": [
+   "summoner_cd",
+   "burst",
+   "cc",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage",
+   "peel",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "雪球冷却缩短，再施放增伤击飞并击退",
+  "confidence": "high"
+ },
+ "2082": {
+  "id": "2082",
+  "needs": [],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [
+   "healers"
+  ],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "附近治疗使你回血，敌方治疗收益翻倍",
+  "confidence": "high"
+ },
+ "2083": {
+  "id": "2083",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "短时高额伤害掉牙，拾取永久增加双穿",
+  "confidence": "high"
+ },
+ "2087": {
+  "id": "2087",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施法返还随机技能花费，花费含义不明",
+  "confidence": "low"
+ },
+ "2088": {
+  "id": "2088",
+  "needs": [],
+  "gives": [
+   "summoner_cd",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得或强化雪球，缩短冷却并提升伤害",
+  "confidence": "high"
+ },
+ "2089": {
+  "id": "2089",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "参与击杀掉硬币，自己和友军均可拾取",
+  "confidence": "high"
+ },
+ "2091": {
+  "id": "2091",
+  "needs": [],
+  "gives": [
+   "aoe",
+   "sustained_dmg",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "战斗中周期挥斧，外刃增伤回血并缩冷却",
+  "confidence": "high"
+ },
+ "2095": {
+  "id": "2095",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "附近敌人阵亡可能掉属性锻造器，属性未明",
+  "confidence": "low"
+ },
+ "2096": {
+  "id": "2096",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "range",
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能期间增加射程攻速，技能名缺失",
+  "confidence": "low"
+ },
+ "2098": {
+  "id": "2098",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg",
+   "heal",
+   "move_speed"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "anti_tank",
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "命中破绽造成最大生命真实伤害并回血加速",
+  "confidence": "high"
+ },
+ "2099": {
+  "id": "2099",
+  "needs": [
+   "kills",
+   "attacks"
+  ],
+  "gives": [
+   "mobility",
+   "move_speed",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击击杀精华闪烁回血加速并重置基础技能",
+  "confidence": "high"
+ },
+ "2100": {
+  "id": "2100",
+  "needs": [
+   "abilities",
+   "stacking"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "?",
+  "note": "命中任务提升指定技能急速，技能名缺失",
+  "confidence": "low"
+ },
+ "2102": {
+  "id": "2102",
+  "needs": [
+   "stacking"
+  ],
+  "gives": [
+   "aoe",
+   "sustained_dmg"
+  ],
+  "good_vs": [
+   "melee"
+  ],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "附近敌人持续叠灼烧，任务扩大范围并增伤",
+  "confidence": "high"
+ },
+ "2103": {
+  "id": "2103",
+  "needs": [
+   "abilities",
+   "stacking"
+  ],
+  "gives": [
+   "aoe",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "远距离技能伤害完成任务后触发流星爆炸",
+  "confidence": "high"
+ },
+ "2104": {
+  "id": "2104",
+  "needs": [
+   "ally_buffs",
+   "heal_giver",
+   "shield_giver"
+  ],
+  "gives": [
+   "heal",
+   "shield",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗护盾积攒炸弹，为低血友军周围群体续航",
+  "confidence": "high"
+ },
+ "2107": {
+  "id": "2107",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "revive",
+   "adaptive",
+   "move_speed",
+   "omnivamp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击技能叠满层后濒死复活并短暂强化",
+  "confidence": "high"
+ },
+ "2108": {
+  "id": "2108",
+  "needs": [
+   "heal_giver",
+   "ally_buffs",
+   "stacking"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "治疗友军完成任务后追加持续治疗",
+  "confidence": "high"
+ },
+ "2109": {
+  "id": "2109",
+  "needs": [],
+  "gives": [
+   "aoe",
+   "burst",
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能再施放爆炸并返回，技能名缺失",
+  "confidence": "low"
+ },
+ "2111": {
+  "id": "2111",
+  "needs": [
+   "attacks",
+   "abilities"
+  ],
+  "gives": [
+   "aoe",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能强化攻击技能追加范围伤害，名称缺失",
+  "confidence": "low"
+ },
+ "2115": {
+  "id": "2115",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "cc",
+   "aoe",
+   "burst",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage",
+   "frontline",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "周期系住敌人，下次攻击群拉晕眩并获盾",
+  "confidence": "high"
+ },
+ "2116": {
+  "id": "2116",
+  "needs": [
+   "abilities",
+   "stacking"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "early",
+  "champ_specific": "?",
+  "note": "命中任务永久强化指定技能伤害，名称缺失",
+  "confidence": "low"
+ },
+ "2118": {
+  "id": "2118",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得急速，全部急速仅强化大招且增效",
+  "confidence": "high"
+ },
+ "2119": {
+  "id": "2119",
+  "needs": [],
+  "gives": [
+   "mobility",
+   "range",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "回城入炮，加农炮距离速度及伤害提升",
+  "confidence": "high"
+ },
+ "2123": {
+  "id": "2123",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "施放其他技能重置指定技能，技能名缺失",
+  "confidence": "low"
+ },
+ "2125": {
+  "id": "2125",
+  "needs": [],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能持续期间获得移速，技能名缺失",
+  "confidence": "low"
+ },
+ "2126": {
+  "id": "2126",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能期间攻击特效缩短冷却，名称缺失",
+  "confidence": "low"
+ },
+ "2127": {
+  "id": "2127",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "提升装备和强化符文造成的伤害",
+  "confidence": "high"
+ },
+ "2128": {
+  "id": "2128",
+  "needs": [],
+  "gives": [
+   "gold"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "英雄身上的灼烧和持续伤害生成金币",
+  "confidence": "high"
+ },
+ "2129": {
+  "id": "2129",
+  "needs": [],
+  "gives": [
+   "aoe",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能地形持续造成范围伤害，名称缺失",
+  "confidence": "low"
+ },
+ "2131": {
+  "id": "2131",
+  "needs": [],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "引导时每秒获得护盾，停止引导后衰减",
+  "confidence": "high"
+ },
+ "2132": {
+  "id": "2132",
+  "needs": [],
+  "gives": [
+   "omnivamp"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得全能吸血",
+  "confidence": "high"
+ },
+ "2133": {
+  "id": "2133",
+  "needs": [
+   "ally_buffs",
+   "heal_giver",
+   "shield_giver",
+   "attacks"
+  ],
+  "gives": [
+   "range",
+   "attack_speed",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能治疗护盾强化下次普攻，名称缺失",
+  "confidence": "low"
+ },
+ "2134": {
+  "id": "2134",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "大招生成急速移速地带，飞弹追加伤害",
+  "confidence": "high"
+ },
+ "2135": {
+  "id": "2135",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "burst",
+   "execute",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能期间普攻叠钉爆炸处决，名称缺失",
+  "confidence": "low"
+ },
+ "2136": {
+  "id": "2136",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能命中叠加临时增伤，技能名缺失",
+  "confidence": "low"
+ },
+ "2137": {
+  "id": "2137",
+  "needs": [],
+  "gives": [
+   "shield",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "经过友军获得可叠加的护盾和移速",
+  "confidence": "high"
+ },
+ "2138": {
+  "id": "2138",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "armor",
+   "mr"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能命中叠加临时抗性，技能名缺失",
+  "confidence": "low"
+ },
+ "2139": {
+  "id": "2139",
+  "needs": [
+   "takes_damage"
+  ],
+  "gives": [
+   "aoe",
+   "burst",
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "承受英雄伤害蓄针，爆裂伤害并减速附近敌人",
+  "confidence": "high"
+ },
+ "2140": {
+  "id": "2140",
+  "needs": [
+   "abilities",
+   "item:贪欲九头蛇"
+  ],
+  "gives": [
+   "aoe",
+   "lifesteal",
+   "gold",
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "技能触发顺劈，提升贪欲吸血并获金币",
+  "confidence": "high"
+ },
+ "2141": {
+  "id": "2141",
+  "needs": [
+   "stacking",
+   "item:九头蛇"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "完成九头蛇送提亚马特，集齐三种获终极版本",
+  "confidence": "high"
+ },
+ "2143": {
+  "id": "2143",
+  "needs": [
+   "item:焚天"
+  ],
+  "gives": [
+   "heal",
+   "gold",
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "缩短焚天目标冷却，增强回血并获金币",
+  "confidence": "high"
+ },
+ "2144": {
+  "id": "2144",
+  "needs": [
+   "shield_giver"
+  ],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "目标血越少指定技能护盾越强，技能名缺失",
+  "confidence": "low"
+ },
+ "2148": {
+  "id": "2148",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能额外施加一次攻击特效，名称缺失",
+  "confidence": "low"
+ },
+ "2157": {
+  "id": "2157",
+  "needs": [
+   "takes_damage",
+   "kills"
+  ],
+  "gives": [
+   "gold",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "frontline",
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "获得金币，所受伤害延后扣除并强化击杀回血",
+  "confidence": "high"
+ },
+ "7001": {
+  "id": "7001",
+  "needs": [
+   "item:兹若特传送门"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "传送门多生成仆从，摧毁时也生成",
+  "confidence": "high"
+ },
+ "7002": {
+  "id": "7002",
+  "needs": [
+   "item:黑色切割者"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "可买多把黑切，已有数量提升新黑切属性",
+  "confidence": "high"
+ },
+ "7003": {
+  "id": "7003",
+  "needs": [
+   "stacking",
+   "item:梅贾的窃魂卷",
+   "item:利维坦之甲",
+   "item:神秘之剑"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "三种指定装备的最大层数翻倍",
+  "confidence": "high"
+ },
+ "7004": {
+  "id": "7004",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "全队获得生命药水，参与击杀追加药水",
+  "confidence": "high"
+ },
+ "7005": {
+  "id": "7005",
+  "needs": [],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得冷却缩减并提高冷却缩减上限",
+  "confidence": "high"
+ },
+ "7006": {
+  "id": "7006",
+  "needs": [],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "穿甲转化冷却缩减，上限表述不明确",
+  "confidence": "low"
+ },
+ "7007": {
+  "id": "7007",
+  "needs": [
+   "item:冥火之拥"
+  ],
+  "gives": [
+   "item_upgrade",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "冥火增幅提高冷却减半，并影响附近敌人",
+  "confidence": "high"
+ },
+ "7009": {
+  "id": "7009",
+  "needs": [
+   "item:激发之匣"
+  ],
+  "gives": [
+   "item_upgrade",
+   "heal",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "激发之匣增强回血回蓝并扩至附近友军",
+  "confidence": "high"
+ },
+ "7010": {
+  "id": "7010",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "达到额外生命门槛获得心之钢，装备效果未述",
+  "confidence": "low"
+ },
+ "7011": {
+  "id": "7011",
+  "needs": [
+   "item:时光之杖",
+   "stacking"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "early",
+  "champ_specific": "",
+  "note": "时光可重复购买且加速无上限叠层",
+  "confidence": "high"
+ },
+ "7012": {
+  "id": "7012",
+  "needs": [],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得海克斯核心，花金币永久升级技能",
+  "confidence": "high"
+ },
+ "7013": {
+  "id": "7013",
+  "needs": [],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定打野装备主要属性增强，具体属性未明",
+  "confidence": "low"
+ },
+ "7014": {
+  "id": "7014",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得闪避几率，词表无对应标签",
+  "confidence": "high"
+ },
+ "7015": {
+  "id": "7015",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "野区河道快速发现消耗品，具体收益未明",
+  "confidence": "low"
+ },
+ "12317": {
+  "id": "12317",
+  "needs": [],
+  "gives": [],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "所有强化符文替换为随机棱彩强化",
+  "confidence": "high"
+ },
+ "3004": {
+  "id": "3004",
+  "needs": [],
+  "gives": [
+   "mobility",
+   "burst",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "替换召唤师技能驾驭飞弹造成范围伤害",
+  "confidence": "high"
+ },
+ "3016": {
+  "id": "3016",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "true_dmg",
+   "pct_hp_dmg",
+   "sustained_dmg"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "连续三次普攻触发真伤并永久成长",
+  "confidence": "low"
+ },
+ "3018": {
+  "id": "3018",
+  "needs": [
+   "crit"
+  ],
+  "gives": [
+   "ad",
+   "crit",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得攻击力并将攻速转化为暴击伤害",
+  "confidence": "low"
+ },
+ "3025": {
+  "id": "3025",
+  "needs": [
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "给友军护盾时附加衰减移速与幽灵状态",
+  "confidence": "low"
+ },
+ "3036": {
+  "id": "3036",
+  "needs": [
+   "abilities",
+   "mana"
+  ],
+  "gives": [
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "两种技能连续命中追加伤害并增长法力",
+  "confidence": "low"
+ },
+ "3039": {
+  "id": "3039",
+  "needs": [
+   "takes_damage",
+   "low_hp"
+  ],
+  "gives": [
+   "burst",
+   "aoe",
+   "cc",
+   "heal"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "peel",
+   "sustain",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "受伤跌至低血量时击退敌人并治疗友军",
+  "confidence": "low"
+ },
+ "3048": {
+  "id": "3048",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [
+   "ad",
+   "aoe",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "施法强化弹跳普攻并通过任务增长攻击力",
+  "confidence": "low"
+ },
+ "3049": {
+  "id": "3049",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [
+   "burst",
+   "aoe"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施法后下次普攻对附近敌人追加物理伤害",
+  "confidence": "low"
+ },
+ "3051": {
+  "id": "3051",
+  "needs": [
+   "mana"
+  ],
+  "gives": [
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "根据消耗的法力值获得有上限的短时护盾",
+  "confidence": "low"
+ },
+ "3052": {
+  "id": "3052",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "接近最大攻击距离的普攻附带物理伤害",
+  "confidence": "low"
+ },
+ "3053": {
+  "id": "3053",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "hp",
+   "cc",
+   "aoe"
+  ],
+  "good_vs": [
+   "melee",
+   "divers"
+  ],
+  "team_adds": [
+   "frontline",
+   "peel"
+  ],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "指定技能增血并减速周围敌人击杀可成长",
+  "confidence": "low"
+ },
+ "3055": {
+  "id": "3055",
+  "needs": [
+   "ult"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "提供终极技能急速缩短大招冷却时间",
+  "confidence": "low"
+ },
+ "3058": {
+  "id": "3058",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "attack_speed",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "攻击力转化为攻速且普攻附加魔法伤害",
+  "confidence": "low"
+ },
+ "3059": {
+  "id": "3059",
+  "needs": [],
+  "gives": [
+   "ap"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "装备法力转化为法强并提升总法术强度",
+  "confidence": "low"
+ },
+ "3063": {
+  "id": "3063",
+  "needs": [],
+  "gives": [],
+  "good_vs": [
+   "squishies"
+  ],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "额外生命转为穿甲并直接获得固定穿甲",
+  "confidence": "low"
+ },
+ "3071": {
+  "id": "3071",
+  "needs": [],
+  "gives": [
+   "burst",
+   "aoe",
+   "cc"
+  ],
+  "good_vs": [
+   "divers",
+   "melee"
+  ],
+  "team_adds": [
+   "peel",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "替换召唤师技能蓄力吹响喇叭伤敌击退",
+  "confidence": "low"
+ },
+ "3075": {
+  "id": "3075",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "burst",
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定技能伤害提高并使自身因反冲后退",
+  "confidence": "low"
+ },
+ "3078": {
+  "id": "3078",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [
+   "burst",
+   "move_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施法后下次普攻加快附加伤害与衰减移速",
+  "confidence": "low"
+ },
+ "3079": {
+  "id": "3079",
+  "needs": [],
+  "gives": [
+   "mobility"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "engage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "替换召唤师技能闪烁免死限时未助杀则死",
+  "confidence": "low"
+ },
+ "3081": {
+  "id": "3081",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "item_upgrade"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "首件传说装备随助杀成长且无法出售",
+  "confidence": "low"
+ },
+ "3085": {
+  "id": "3085",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "施放指定技能后获得一段时间的攻速",
+  "confidence": "low"
+ },
+ "3086": {
+  "id": "3086",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "aoe",
+   "cc",
+   "sustained_dmg"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "peel"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "技能命中投掷蜂巢造成群体持续伤害减速",
+  "confidence": "low"
+ },
+ "3088": {
+  "id": "3088",
+  "needs": [
+   "abilities",
+   "attacks"
+  ],
+  "gives": [
+   "sustained_dmg",
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定技能标记敌人普攻追加伤害并返冷却",
+  "confidence": "low"
+ },
+ "3094": {
+  "id": "3094",
+  "needs": [],
+  "gives": [
+   "ap"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "直接获得法术强度加成但具体数值缺失",
+  "confidence": "low"
+ },
+ "3116": {
+  "id": "3116",
+  "needs": [],
+  "gives": [
+   "sustained_dmg",
+   "burst",
+   "pct_hp_dmg",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "命中叠层满层按已损生命伤敌并回复自身",
+  "confidence": "low"
+ },
+ "3118": {
+  "id": "3118",
+  "needs": [
+   "ult",
+   "kills"
+  ],
+  "gives": [
+   "haste"
+  ],
+  "good_vs": [],
+  "team_adds": [],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "伤害目标后限时助杀返还大招部分冷却",
+  "confidence": "low"
+ },
+ "3121": {
+  "id": "3121",
+  "needs": [
+   "kills"
+  ],
+  "gives": [
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "参与击杀生成水果回复生命与多种资源",
+  "confidence": "low"
+ },
+ "3123": {
+  "id": "3123",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "crit",
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得暴击几率并允许指定技能造成暴击",
+  "confidence": "low"
+ },
+ "3129": {
+  "id": "3129",
+  "needs": [
+   "attacks"
+  ],
+  "gives": [
+   "burst",
+   "heal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "周期强化普攻伤害并回血施法缩短冷却",
+  "confidence": "low"
+ },
+ "3131": {
+  "id": "3131",
+  "needs": [
+   "attacks",
+   "low_hp"
+  ],
+  "gives": [
+   "attack_speed",
+   "lifesteal"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage",
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "根据已损失生命值提升攻速和生命偷取",
+  "confidence": "low"
+ },
+ "3132": {
+  "id": "3132",
+  "needs": [],
+  "gives": [
+   "ad",
+   "ap",
+   "attack_speed"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "late",
+  "champ_specific": "",
+  "note": "牺牲移速获得输出属性助杀叠层死亡折半",
+  "confidence": "low"
+ },
+ "3134": {
+  "id": "3134",
+  "needs": [],
+  "gives": [
+   "attack_speed",
+   "armor",
+   "mr"
+  ],
+  "good_vs": [
+   "melee",
+   "divers"
+  ],
+  "team_adds": [
+   "frontline",
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "附近敌方英雄越多获得越多攻速与双抗",
+  "confidence": "low"
+ },
+ "3149": {
+  "id": "3149",
+  "needs": [
+   "abilities",
+   "heal_giver",
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "heal",
+   "shield"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "指定治疗或护盾技能复制给附近其他友军",
+  "confidence": "low"
+ },
+ "3150": {
+  "id": "3150",
+  "needs": [],
+  "gives": [
+   "item_upgrade",
+   "pct_hp_dmg",
+   "aoe",
+   "burst",
+   "gold"
+  ],
+  "good_vs": [
+   "tanks"
+  ],
+  "team_adds": [
+   "damage",
+   "anti_tank"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "风暴狂涌升级范围百分比伤害并获得金币",
+  "confidence": "low"
+ },
+ "3163": {
+  "id": "3163",
+  "needs": [
+   "heal_giver",
+   "shield_giver",
+   "ally_buffs"
+  ],
+  "gives": [
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "治疗或护盾友军积攒蝴蝶伤敌时集中发射",
+  "confidence": "low"
+ },
+ "3159": {
+  "id": "3159",
+  "needs": [
+   "abilities",
+   "kills"
+  ],
+  "gives": [
+   "burst",
+   "execute"
+  ],
+  "good_vs": [
+   "squishies"
+  ],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "any",
+  "champ_specific": "?",
+  "note": "指定技能击杀后可再次施放(最多两次, 伤害递增); 吃得到要看这个技能能不能收人头",
+  "confidence": "low"
+ },
+ "3060": {
+  "id": "3060",
+  "needs": [
+   "abilities"
+  ],
+  "gives": [
+   "burst"
+  ],
+  "good_vs": [],
+  "team_adds": [
+   "damage"
+  ],
+  "timing": "late",
+  "champ_specific": "?",
+  "note": "指定技能伤害随技能急速提高, 但这个技能不再吃急速(急速越高越值)",
+  "confidence": "low"
+ },
+ "3262": {
+  "id": "3262",
+  "needs": [],
+  "gives": [
+   "pct_hp_dmg",
+   "aoe",
+   "heal"
+  ],
+  "good_vs": [
+   "melee",
+   "divers"
+  ],
+  "team_adds": [
+   "sustain"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "周期性对周围造成最大生命魔法伤害并产液团回血",
+  "confidence": "high"
+ },
+ "3263": {
+  "id": "3263",
+  "needs": [
+   "takes_damage"
+  ],
+  "gives": [
+   "armor",
+   "mr",
+   "tenacity"
+  ],
+  "good_vs": [
+   "cc_heavy"
+  ],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "提高额外双抗与韧性，低血量时加成更高",
+  "confidence": "high"
+ },
+ "3264": {
+  "id": "3264",
+  "needs": [],
+  "gives": [
+   "mr"
+  ],
+  "good_vs": [
+   "ap_heavy"
+  ],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得固定魔抗并按比例提高额外魔抗",
+  "confidence": "high"
+ },
+ "3265": {
+  "id": "3265",
+  "needs": [],
+  "gives": [
+   "armor"
+  ],
+  "good_vs": [
+   "ad_heavy"
+  ],
+  "team_adds": [
+   "frontline"
+  ],
+  "timing": "any",
+  "champ_specific": "",
+  "note": "获得固定护甲并按比例提高额外护甲",
+  "confidence": "high"
+ }
+}

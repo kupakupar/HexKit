@@ -1,0 +1,108 @@
+# HexKit — 国服「海克斯大乱斗」辅助工具
+
+HexKit 是一个面向国服《英雄联盟》海克斯大乱斗（ARAM: Mayhem / 游戏模式 `KIWI`）的原生 Windows 单文件桌面助手。使用 Go 编写、直接调用 Win32 API，**单 `.exe` 即可运行，无浏览器内核或第三方运行时依赖**。
+
+> [!WARNING]
+> **免责与 Riot 政策风险提示**
+> - 本项目为第三方开源工具，与 Riot Games、腾讯无任何关联。
+> - Riot Games 开发者政策原文不允许第三方产品展示海克斯强化（Augments）或斗魂竞技场装备的胜率（*"Products cannot display win rates for Augments or Arena Mode items"*），也不批准替玩家直接做决定的应用；该政策在国服的适用情况未明确，**请自行评估使用与二次分发风险**。
+> - 本工具不读取游戏内存、不向游戏进程注入、不修改任何游戏文件，亦不上传任何个人对局记录。
+
+---
+
+## 核心功能
+
+1. **选人阶段推荐面板（LCU）**
+   - 自动停靠在客户端旁显示当前英雄强度、主流流派核心/情境出装、出门装、召唤师技能与技能加点顺序。
+   - 板凳英雄按海克斯胜率对比，高出一档以上标出推荐；当己方已有 ≥ 3 名队友且明显缺少前排、物理或法术输出时，对胜率相近（≤ 0.5pp）的补位英雄高亮金框提醒（同时保护队伍唯一前排不被误换）。
+   - LCU 辅助功能（自动接受对局、自动摇骰子、对局结束自动回房间开下一局、一键开箱、强制无边框等）除基础只读信息外，**修改账号/客户端状态的功能默认全部关闭**，需在托盘菜单手动开启。
+2. **局内动态出装覆盖层**
+   - 贴在屏幕左侧的透明无焦点覆盖层，不参与截图、不挡视野；结合当前已购装备、背包空格、金币预算与双方实时阵容自动调整出装。
+   - **商店唯一被动互斥过滤**：依据游戏数据 `mMaxGroupOwnable=1` 过滤同组互斥成装与小件（如多救主灵刃、轻语/法穿、女神泪、咒刃、耀光系等），并豁免未完成的任务海克斯（终极九头蛇/虚空献祭），确保推荐装备买得到、不重复。
+   - 威胁感知提前保命装：后排脆皮遇到敌方高爆发肥核（按战绩与实出装备加权），根据个人风格（激进 / 均衡 / 稳健 / 自动）提前将保命/重伤/穿透装提到下一件。
+3. **三选一海克斯智能标注与期望刷新**
+   - 通过截图 + Windows 自带中文 OCR 识别当前三张海克斯卡片名称与卡位，在卡片旁透明叠加推荐结论与「三张对比」详情面板。
+   - 统一加法估值模型 `V = E + S + C`（见 [LOGIC.md](LOGIC.md)）：
+     - `E`：国服（aramgg）与台服（arammeta 精确反收缩还原）双来源按精度合并，并以 Blitz 档位做经验贝叶斯先验收缩；
+     - `S`：按当前是第 1~4 屏（支持「超级粉丝」21 级第 5 屏）叠加分轮胜率修正；
+     - `C`：有上限的情境修正（已选海克斯社区组合、点名装备匹配、双方阵容克制与短板、心之钢贴纸加成）。
+   - **期望值刷新建议**：按当前本英雄同稀有度未出现卡池逐一计算刷新期望，期望高于保留当前最高卡 ≥ 0.2pp 时才提示「建议刷新」（支持「命令行」乐队首次刷新升档规则）。
+4. **4.0 乐队（Headliner）与局内信息感知**
+   - 开局自动 OCR 出生公告识别全局乐队（五杀乐队技能卡直接标推荐、心之钢卡面贴纸识别算入估值、命令行刷新升档、超级粉丝 5 屏计数、咖啡甜心血包提示等）。
+   - 按 `Tab` 键查看计分板时自动读取自己已选的海克斯格（与点击记录按格合并），并利用计分板顶部的 4 个血包计时校准小地图血包重生倒计时。
+
+---
+
+## 系统要求与使用方式
+
+- **系统环境**：Windows 10 / 11（64 位），系统需已安装 **中文（简体）语言包**（用于 Windows 内置 OCR：*设置 → 时间和语言 → 语言和区域 → 添加「中文(简体)」*）。
+- **游戏设置**：游戏视频显示模式建议设为 **无边框** 或 **窗口化**（独占全屏下系统无法截取三选一画面；可在托盘菜单勾选「强制无边框」）。
+- **运行与目录**：
+  1. 前往 [Releases](https://github.com/kupakupar/HexKit/releases/latest) 下载 `HexKit-<版本>.zip` 并解压到任意有写入权限的目录（请勿放在 `C:\Program Files`）。
+  2. 双击运行 `HexKit.exe`，左下/右下角系统托盘会出现图标（左键显隐面板，右键设置与工具菜单）。
+  3. 对局中若三选一未出现标注，可在三张卡仍在屏幕时按 **F8** 手动触发识别并保存截图到 `captures/` 排查。
+  4. 本地数据与缓存保存在 `%LOCALAPPDATA%\HexKit\`（含 `reco_db.json`、`decisions.jsonl`、`lcu_auto.json` 等）；运行日志 `HexKit.log` 位于 `.exe` 同级目录（> 2 MB 自动轮转）。
+
+---
+
+## 推荐库与更新架构
+
+HexKit 采用**云端每日构建 + 本地 Ed25519 强验签**的更新机制，本地客户端不携带任何抓取密钥：
+
+- **推荐库生成（GitHub Actions）**：[`.github/workflows/update-db.yml`](.github/workflows/update-db.yml) 每天定时抓取公开数据源并由 `cmd/hexpub` 打包签名后：
+  - 发布到滚动预发布通道 `db-v6`（[GitHub Releases `db-v6`](https://github.com/kupakupar/HexKit/releases/tag/db-v6)），始终先传新增压缩包与图标包、最后替换 `manifest.json`；
+  - 同步强制单提交覆盖至独立的 orphan 分支 `db-v6-cdn`（[jsDelivr 镜像](https://cdn.jsdelivr.net/gh/kupakupar/HexKit@db-v6-cdn/manifest.json)），避免与 `db-v6` 标签同名冲突并防止主仓库历史膨胀。
+- **客户端多源自动回退（`dbremote.go`）**：按 `GitHub Releases` → `cdn.jsdelivr.net` → `fastly.jsdelivr.net` 顺序拉取 `manifest.json`（15 秒超时快速切换），所有数据必须通过内嵌公钥的 Ed25519 签名、SHA256 哈希、生成时间戳单调递增与完整性校验后才会替换。
+- **程序自更新（`appupdate.go`）**：检查 `releases/latest`，使用作者离线保存的独立私钥签名（与数据公钥隔离）；只在未开游戏且不在选人时下载换包，启动失败 60 秒内自动回滚旧版并拉黑损坏版本。
+
+### 环境变量与自托管构建参数
+
+| 变量 / 构建参数 | 作用 |
+|---|---|
+| `HEXKIT_DB_URL` | 运行时覆盖推荐库下载地址，支持多个英文逗号分隔地址（仍强制验签） |
+| `HEXKIT_APP_URL` | 运行时覆盖程序自更新检查地址（仍强制验签） |
+| `HEXKIT_DATADIR` | 覆盖 `%LOCALAPPDATA%\HexKit` 数据目录（测试/隔离运行使用） |
+| `-ldflags "-X main.dbRemoteRepo=owner/repo -X main.appRemoteRepo=owner/repo"` | Fork 自托管时编译期替换默认 GitHub 仓库（若自签更新还需替换 `dbremote.go` / `appupdate.go` 中的公钥） |
+
+---
+
+## 从源码构建
+
+前置依赖：**Go 1.25+**、**Python 3**（仅重建 `kb.json` 时需要）。
+
+```powershell
+# 运行单元测试（无游戏/无网络环境自动跳过联机项）
+go vet ./...
+go test -count=1 ./...
+
+# 编译单文件 Windows GUI 程序（资源文件 rsrc_windows_amd64.syso 已预生成）
+go build -trimpath -ldflags "-H windowsgui -s -w" -o HexKit.exe .
+```
+
+### 目录说明
+
+| 路径 | 说明 |
+|---|---|
+| `*.go` | 主程序（Win32 原生 UI、LCU/live 接口、OCR 识别、估值与出装规划、自更新） |
+| `internal/dbgen` | 推荐库多源抓取、arammeta 精确反收缩、经验贝叶斯合并与校验引擎 |
+| `internal/dbpub` | `manifest.json` 信封格式与 Ed25519 签名/验签库 |
+| `cmd/gendb` | 本地命令行生成 `reco_db.json`（调试/自建库使用） |
+| `cmd/hexpub` | 推荐库签名发布工具与作者离线 `.exe` 签名工具 |
+| `cmd/mkres` | 生成 `rsrc_windows_amd64.syso` 程序图标与清单元数据 |
+| `kb/`、`tools/kb_build.py` | 英雄与海克斯机制标注源及知识库编译器（生成 `kb.json`） |
+| `LOGIC.md` | 三选一估值、期望刷新、出装规划与 4.0 乐队决策逻辑说明 |
+
+---
+
+## 数据来源与致谢
+
+- 静态英雄 / 装备 / 符文 / 技能数据：Riot Data Dragon（`zh_CN`）与 CommunityDragon
+- 英雄及海克斯历史胜率统计：`aramgg.com`、`arammeta.com`（上游开源参考：[Lanternko/ARAM-Mayhem-Database](https://github.com/Lanternko/ARAM-Mayhem-Database)）
+- 英雄 / 海克斯 / 装备先验档位与对局出装：`Blitz (iesdev)`、`OP.GG`
+- 社区海克斯组合数据：**Data: [arammayhem.com](https://arammayhem.com)**（依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 协议使用）
+
+---
+
+## 开源协议
+
+本项目基于 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 协议开源。

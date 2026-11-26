@@ -1,0 +1,379 @@
+name: Update Recommendation DB (v6)
+
+on:
+  schedule:
+    # 每天 20:40 UTC = 北京时间 04:40
+    - cron: '40 20 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '忽略 -min-age 强制生成'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-db-v6
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TZ: Asia/Shanghai
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Restore HTTP and icon caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/state/v6/cache
+            work/state/v6/out/assets/augicons
+          key: dbgen-cache-v6-${{ github.run_id }}
+          restore-keys: |
+            dbgen-cache-v6-
+
+      - name: Build hexpub and extract trusted pubkeys
+        id: init
+        run: |
+          set -euo pipefail
+          mkdir -p work/state/v6/out/assets/augicons work/state/v6/cache work/pub/v6 /tmp/prev_pub
+          go build -trimpath -o /tmp/hexpub ./cmd/hexpub
+          python3 - <<'PY'
+          import os, re
+
+          def extract_keys(path, var_name):
+              txt = open(path, encoding="utf-8").read()
+              m = re.search(rf'var\s+{var_name}\s*=\s*\[\]string\{{(.*?)\}}', txt, re.S)
+              assert m, f"{var_name} not found in {path}"
+              keys = re.findall(r'"([^"]+)"', m.group(1))
+              assert keys, f"no keys found in {var_name}"
+              return ",".join(keys)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("db_pubkeys=" + extract_keys("dbremote.go", "dbPubKeys") + "\n")
+              fh.write("app_pubkeys=" + extract_keys("appupdate.go", "appPubKeys") + "\n")
+          PY
+
+      - name: Resolve latest verified app version
+        env:
+          APP_PUBKEYS: ${{ steps.init.outputs.app_pubkeys }}
+        run: |
+          set -euo pipefail
+          rm -f /tmp/app_manifest.json
+          if tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/tmp/latest_err.txt); then
+            echo "Latest formal release tag: ${tag}"
+            gh release download "${tag}" --repo "${GITHUB_REPOSITORY}" -p manifest.json -D /tmp/app_latest_dir --clobber
+            APP_VER=$(/tmp/hexpub -verify-app /tmp/app_latest_dir/manifest.json -pubkeys "${APP_PUBKEYS}")
+          elif grep -qiE '404|Not Found' /tmp/latest_err.txt; then
+            echo "No formal latest release yet; leaving appLatest empty."
+            APP_VER=""
+          else
+            cat /tmp/latest_err.txt >&2
+            exit 1
+          fi
+          printf '%s\n' "${APP_VER}" > work/state/app_latest.txt
+          echo "APP_LATEST=${APP_VER}"
+
+      - name: Restore and verify previous db-v6 state
+        id: prev
+        env:
+          DB_PUBKEYS: ${{ steps.init.outputs.db_pubkeys }}
+        run: |
+          set -euo pipefail
+          set +e
+          rel_json=$(gh release view db-v6 --repo "${GITHUB_REPOSITORY}" --json tagName,assets 2>/tmp/rel_err.txt)
+          rc=$?
+          set -e
+
+          if [ "$rc" -ne 0 ]; then
+            if grep -qiE 'not found|404' /tmp/rel_err.txt; then
+              echo "Release db-v6 does not exist yet (fresh bootstrap)."
+              {
+                echo "release_exists=false"
+                echo "prev_db="
+                echo "prev_icons="
+                echo "prev_generated="
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            cat /tmp/rel_err.txt >&2
+            exit 1
+          fi
+
+          gh release download db-v6 --repo "${GITHUB_REPOSITORY}" -p manifest.json -D /tmp/prev_pub --clobber
+          cp /tmp/prev_pub/manifest.json /tmp/prev_manifest.json
+
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          env = json.load(open("/tmp/prev_pub/manifest.json", encoding="utf-8"))
+          p = json.loads(env["payload"])
+          db_file = p["db"]["file"]
+          icons_file = p["icons"]["file"]
+          assert db_file and icons_file
+          subprocess.check_call([
+              "gh", "release", "download", "db-v6",
+              "--repo", os.environ["GITHUB_REPOSITORY"],
+              "-p", db_file, "-p", icons_file,
+              "-D", "/tmp/prev_pub", "--clobber",
+          ])
+          PY
+
+          verified_json=$(/tmp/hexpub -verify-db /tmp/prev_pub -pubkeys "${DB_PUBKEYS}")
+          printf '%s\n' "${verified_json}" > /tmp/prev_verified.json
+
+          python3 - <<'PY'
+          import gzip, hashlib, json, os, shutil, time, zipfile
+
+          meta = json.load(open("/tmp/prev_verified.json", encoding="utf-8"))
+          prev_db = meta["db"]["file"]
+          prev_icons = meta["icons"]["file"]
+          prev_gen = meta["generated"]
+          published = meta["published"]
+          patch = meta.get("patch", "")
+          icon_sums = meta["iconSums"]
+
+          out_dir = "work/state/v6/out"
+          assets_dir = os.path.join(out_dir, "assets")
+          icon_dir = os.path.join(assets_dir, "augicons")
+          pub_dir = "work/pub/v6"
+
+          # Restore verified reco_db.json and augicon_keys.json
+          raw = gzip.decompress(open(os.path.join("/tmp/prev_pub", prev_db), "rb").read())
+          open(os.path.join(out_dir, "reco_db.json"), "wb").write(raw)
+          db_obj = json.loads(raw.decode("utf-8"))
+          icon_keys = {
+              aid: aug["iconKey"]
+              for aid, aug in db_obj.get("augments", {}).items()
+              if isinstance(aug, dict) and aug.get("iconKey")
+          }
+          open(os.path.join(assets_dir, "augicon_keys.json"), "w", encoding="utf-8").write(
+              json.dumps(icon_keys, ensure_ascii=False)
+          )
+
+          # Keep cached icons whose SHA256 matches verified iconSums (preserving original mtimes);
+          # replace missing/stale icons from verified ZIP with aged mtime (~25d) so 30~39d refresh works.
+          now = time.time()
+          fallback_mtime = max(now - 25 * 86400, 1577836800)
+          for fn in os.listdir(icon_dir):
+              aid = os.path.splitext(fn)[0]
+              if aid not in icon_sums or not fn.endswith(".png"):
+                  os.remove(os.path.join(icon_dir, fn))
+
+          reused_cache = 0
+          restored_zip = 0
+          with zipfile.ZipFile(os.path.join("/tmp/prev_pub", prev_icons)) as zf:
+              for aid, want_sha in icon_sums.items():
+                  dst = os.path.join(icon_dir, f"{aid}.png")
+                  keep_cached = False
+                  if os.path.isfile(dst):
+                      cur_sha = hashlib.sha256(open(dst, "rb").read()).hexdigest()
+                      st = os.stat(dst)
+                      if cur_sha == want_sha and 0 < st.st_mtime <= now:
+                          keep_cached = True
+                          reused_cache += 1
+                  if not keep_cached:
+                      data = zf.read(f"{aid}.png")
+                      open(dst, "wb").write(data)
+                      os.utime(dst, (fallback_mtime, fallback_mtime))
+                      restored_zip += 1
+
+          shutil.copy2("/tmp/prev_pub/manifest.json", os.path.join(pub_dir, "manifest.json"))
+          shutil.copy2(os.path.join("/tmp/prev_pub", prev_db), os.path.join(pub_dir, prev_db))
+          shutil.copy2(os.path.join("/tmp/prev_pub", prev_icons), os.path.join(pub_dir, prev_icons))
+
+          # Restore status.json from verified remote publish timestamp so -min-age works when force=false
+          status = {"lastOK": published, "generated": prev_gen, "patch": patch}
+          open("work/state/v6/status.json", "w", encoding="utf-8").write(json.dumps(status, indent=1))
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("release_exists=true\n")
+              fh.write(f"prev_db={prev_db}\n")
+              fh.write(f"prev_icons={prev_icons}\n")
+              fh.write(f"prev_generated={prev_gen}\n")
+          print(f"Verified & restored {prev_gen} ({patch}): {reused_cache} cached icons kept, {restored_zip} restored from zip")
+          PY
+
+      - name: Generate and sign recommendation DB
+        env:
+          HEXKIT_DB_SIGN_KEY: ${{ secrets.HEXKIT_DB_SIGN_KEY }}
+          HEXKIT_ARAMGG_KEY: ${{ secrets.HEXKIT_ARAMGG_KEY }}
+        run: |
+          set -euo pipefail
+          cleanup() {
+            rm -f /tmp/sign.key /tmp/aramgg.key
+          }
+          trap cleanup EXIT
+
+          if [ -z "${HEXKIT_DB_SIGN_KEY}" ]; then
+            echo "ERROR: secret HEXKIT_DB_SIGN_KEY is empty" >&2
+            exit 1
+          fi
+          printf '%s\n' "${HEXKIT_DB_SIGN_KEY}" > /tmp/sign.key
+          chmod 600 /tmp/sign.key
+
+          ARGS=(-channel v6 -state work/state -pub work/pub -sign /tmp/sign.key)
+          if [ -n "${HEXKIT_ARAMGG_KEY}" ]; then
+            printf '%s\n' "${HEXKIT_ARAMGG_KEY}" > /tmp/aramgg.key
+            chmod 600 /tmp/aramgg.key
+            ARGS+=(-key /tmp/aramgg.key)
+          fi
+          if [ "${{ github.event_name != 'workflow_dispatch' || inputs.force }}" = "true" ]; then
+            ARGS+=(-force)
+          fi
+
+          /tmp/hexpub "${ARGS[@]}"
+
+      - name: Verify generated output and prune staging directory
+        id: next
+        env:
+          DB_PUBKEYS: ${{ steps.init.outputs.db_pubkeys }}
+          PREV_DB: ${{ steps.prev.outputs.prev_db }}
+          PREV_ICONS: ${{ steps.prev.outputs.prev_icons }}
+          PREV_GEN: ${{ steps.prev.outputs.prev_generated }}
+        run: |
+          set -euo pipefail
+          /tmp/hexpub -verify-db work/pub/v6 -pubkeys "${DB_PUBKEYS}" > /tmp/next_verified.json
+          python3 - <<'PY'
+          import json, os
+
+          meta = json.load(open("/tmp/next_verified.json", encoding="utf-8"))
+          new_db = meta["db"]["file"]
+          new_icons = meta["icons"]["file"]
+          patch = meta.get("patch", "")
+          generated = meta["generated"]
+          prev_gen = os.environ.get("PREV_GEN", "")
+          changed = "false" if (prev_gen and generated == prev_gen) else "true"
+
+          pub_dir = "work/pub/v6"
+          keep = {"manifest.json", new_db, new_icons}
+          for old in (os.environ.get("PREV_DB", ""), os.environ.get("PREV_ICONS", "")):
+              if old:
+                  keep.add(old)
+
+          for fn in os.listdir(pub_dir):
+              fp = os.path.join(pub_dir, fn)
+              if os.path.isfile(fp) and fn not in keep:
+                  os.remove(fp)
+                  print(f"Removed stale staged file: {fn}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"changed={changed}\n")
+              fh.write(f"new_db={new_db}\n")
+              fh.write(f"new_icons={new_icons}\n")
+              fh.write(f"patch={patch}\n")
+              fh.write(f"generated={generated}\n")
+          print(f"Verified output: changed={changed}, patch={patch}, generated={generated}, keep={sorted(keep)}")
+          PY
+
+      - name: Upload to GitHub Release db-v6 (preserve referenced assets)
+        if: steps.next.outputs.changed == 'true'
+        env:
+          RELEASE_EXISTS: ${{ steps.prev.outputs.release_exists }}
+          NEW_DB: ${{ steps.next.outputs.new_db }}
+          NEW_ICONS: ${{ steps.next.outputs.new_icons }}
+          PREV_DB: ${{ steps.prev.outputs.prev_db }}
+          PREV_ICONS: ${{ steps.prev.outputs.prev_icons }}
+        run: |
+          set -euo pipefail
+          if [ "${RELEASE_EXISTS}" != "true" ]; then
+            gh release create db-v6 \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Database Channel v6 (Auto-Updated)" \
+              --notes "Automated daily signed recommendation database for HexKit (GenVersion 6). HexKit fetches this automatically; end users do not need to download these files manually." \
+              --prerelease \
+              --latest=false
+          fi
+
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          raw = subprocess.check_output(
+              ["gh", "release", "view", "db-v6", "--repo", os.environ["GITHUB_REPOSITORY"], "--json", "assets"],
+              text=True,
+          )
+          existing = {a["name"]: a["size"] for a in json.loads(raw).get("assets", [])}
+          pub_dir = "work/pub/v6"
+
+          for fn in (os.environ["NEW_DB"], os.environ["NEW_ICONS"]):
+              fp = os.path.join(pub_dir, fn)
+              sz = os.path.getsize(fp)
+              if fn in existing and existing[fn] == sz:
+                  print(f"Asset unchanged on release, skipping upload: {fn} ({sz} bytes)")
+              elif fn in existing:
+                  print(f"Asset size mismatch on release ({existing[fn]} vs {sz}), re-uploading: {fn}")
+                  subprocess.check_call(["gh", "release", "upload", "db-v6", fp, "--repo", os.environ["GITHUB_REPOSITORY"], "--clobber"])
+              else:
+                  print(f"Uploading new content-addressed asset: {fn} ({sz} bytes)")
+                  subprocess.check_call(["gh", "release", "upload", "db-v6", fp, "--repo", os.environ["GITHUB_REPOSITORY"]])
+          PY
+
+          if ! gh release upload db-v6 "work/pub/v6/manifest.json" --repo "${GITHUB_REPOSITORY}" --clobber; then
+            if [ -f /tmp/prev_manifest.json ]; then
+              cp /tmp/prev_manifest.json /tmp/manifest.json
+              gh release upload db-v6 /tmp/manifest.json --repo "${GITHUB_REPOSITORY}" --clobber || true
+            fi
+            exit 1
+          fi
+          gh release edit db-v6 --repo "${GITHUB_REPOSITORY}" --prerelease --latest=false
+
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          keep = {"manifest.json", os.environ["NEW_DB"], os.environ["NEW_ICONS"]}
+          for old in (os.environ.get("PREV_DB", ""), os.environ.get("PREV_ICONS", "")):
+              if old:
+                  keep.add(old)
+
+          raw = subprocess.check_output(
+              ["gh", "release", "view", "db-v6", "--repo", os.environ["GITHUB_REPOSITORY"], "--json", "assets"],
+              text=True,
+          )
+          for a in json.loads(raw).get("assets", []):
+              name = a["name"]
+              if name not in keep:
+                  print(f"Deleting obsolete release asset: {name}")
+                  subprocess.check_call(
+                      ["gh", "release", "delete-asset", "db-v6", name, "--repo", os.environ["GITHUB_REPOSITORY"], "--yes"]
+                  )
+          PY
+
+      - name: Force-push single-commit orphan branch db-v6-cdn for jsDelivr
+        if: steps.next.outputs.changed == 'true'
+        env:
+          PATCH: ${{ steps.next.outputs.patch }}
+          GENERATED: ${{ steps.next.outputs.generated }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/db-branch
+          mkdir -p /tmp/db-branch
+          cp -f work/pub/v6/* /tmp/db-branch/
+          cat > /tmp/db-branch/README.txt <<'EOF'
+          HexKit signed recommendation database CDN branch (db-v6-cdn).
+          Generated automatically by GitHub Actions; consumed via jsDelivr mirror with Ed25519 signature verification.
+          EOF
+
+          cd /tmp/db-branch
+          git init
+          git checkout --orphan db-v6-cdn
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "db(v6): ${PATCH} ${GENERATED}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin db-v6-cdn
+
+          curl -fsS "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@db-v6-cdn/manifest.json" || true

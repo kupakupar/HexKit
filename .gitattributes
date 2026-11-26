@@ -1,0 +1,8 @@
+* text=auto
+ocr.go text eol=crlf
+panelperf_test.go text eol=crlf
+kb/augments_src.json text eol=crlf
+.github/workflows/*.yml text eol=lf
+*.sh text eol=lf
+*.png binary
+*.syso binary

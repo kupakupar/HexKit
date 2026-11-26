@@ -1,0 +1,19 @@
+# 构建产物与运行时生成文件
+*.exe
+*.dll
+*.log
+*.tmp-*
+*.prev
+dist/
+
+# 密钥与个人调试配置（严禁提交）
+*.key
+*_key.txt
+aramgg_key.txt
+gen_local.txt
+.env
+
+# 内部交接与历史草稿文档
+HANDOVER.md
+TASK.md
+ROADMAP.md
