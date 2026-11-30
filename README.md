@@ -10,6 +10,25 @@ HexKit 是一个面向国服《英雄联盟》海克斯大乱斗（ARAM: Mayhem 
 
 ---
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="28%">
+      <strong>选人阶段推荐面板</strong><br />
+      <img src="docs/images/preview_panel.png" alt="选人推荐面板" />
+    </td>
+    <td align="center" valign="top" width="72%">
+      <strong>局内三选一识别 · 心之钢贴纸 · 左侧动态出装</strong><br />
+      <img src="docs/images/preview_augment.jpg" alt="局内三选一与心之钢贴纸标注" /><br /><br />
+      <strong>阵亡期完整出装 · 期望值建议刷新</strong><br />
+      <img src="docs/images/preview_build.jpg" alt="阵亡期出装清单与建议刷新" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 核心功能
 
 1. **选人阶段推荐面板（LCU）**
