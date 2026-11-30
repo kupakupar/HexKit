@@ -414,14 +414,6 @@ func augIsActive() bool {
 	return augState.Active
 }
 
-func augTestSetOffer(choices []augChoice, orgW, orgH, champ int) {
-	augState.Lock()
-	defer augState.Unlock()
-	augState.gen++
-	augState.Active, augState.Source, augState.Choices, augState.At = true, "test", append([]augChoice(nil), choices...), time.Now()
-	augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.hwnd, augState.champ = 0, 0, orgW, orgH, 0, champ
-}
-
 // ---------- 全局热键 F8 ----------
 
 func augHotkeyLoop() {
@@ -470,14 +462,14 @@ func augClearOffer() {
 	augState.Active, augState.Choices, augState.Source = false, nil, ""
 }
 
-func augSetTestOffer(cs []augChoice, w, h int) {
+func augSetTestOffer(cs []augChoice, w, h, champ int) {
 	choices := append([]augChoice(nil), cs...)
 	augState.Lock()
 	defer augState.Unlock()
 	augState.gen++
 	augState.Active, augState.Source, augState.Choices, augState.At = true, "test", choices, time.Now()
 	augState.orgX, augState.orgY = 0, 0 // 测试图按主屏左上角对齐(覆盖层调试用)
-	augState.orgW, augState.orgH, augState.hwnd = w, h, 0
+	augState.orgW, augState.orgH, augState.hwnd, augState.champ = w, h, 0, champ
 }
 
 func augTestScan(img *image.RGBA, useOCR bool) (res scanResult, ms int64, busy bool) {

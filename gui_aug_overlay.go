@@ -19,15 +19,12 @@ var augOv struct {
 	visible bool
 }
 
-// augHideWhy 这一次没标注的原因(三选一还开着却收起时记日志, 查「闪一下没了又出来」)
-var augHideWhy string
-
 func augOverlayTick() {
 	flushNotes()
-	cards, tv, gw, gh, sig := augOverlayCards()
+	cards, tv, gw, gh, sig, hideWhy := augOverlayCardsWithWhy()
 	if len(cards) == 0 {
-		if augOv.visible && augHideWhy != "" {
-			logf("aug: 三选一还开着, 标注先收起: %s", augHideWhy)
+		if augOv.visible && hideWhy != "" {
+			logf("aug: 三选一还开着, 标注先收起: %s", hideWhy)
 		}
 		hideWin(gui.augWin, &augOv.visible)
 		augOv.sig = ""
@@ -76,25 +73,30 @@ type thinkView struct {
 }
 
 func augOverlayCards() ([]augCard, *thinkView, int, int, string) {
+	cards, tv, gw, gh, sig, _ := augOverlayCardsWithWhy()
+	return cards, tv, gw, gh, sig
+}
+
+func augOverlayCardsWithWhy() ([]augCard, *thinkView, int, int, string, string) {
 	if lcuAutoGet().NoOverlay {
-		return nil, nil, 0, 0, ""
+		return nil, nil, 0, 0, "", ""
 	}
 	ok, why, h, orgX, orgY, orgW, orgH, champ, cs := augOverlaySnapshot(*flagDev)
-	augHideWhy = why
+	hideWhy := why
 	if len(cs) == 0 {
 		if ok {
-			augHideWhy = "卡没有位置"
+			hideWhy = "卡没有位置"
 		}
 		if pc, gw, gh, sig := pentaOverlayCards(); len(pc) > 0 { // 五杀乐队技能卡(pentaui.go)
-			return pc, nil, gw, gh, sig
+			return pc, nil, gw, gh, sig, ""
 		}
-		return nil, nil, 0, 0, ""
+		return nil, nil, 0, 0, "", hideWhy
 	}
 	if h != 0 {
 		x, y, w, hh, okr := clientRect(h)
 		if !okr || x != orgX || y != orgY || w != orgW || hh != orgH || !gameIsForeground(h) {
-			augHideWhy = "游戏窗口变了或不在前台"
-			return nil, nil, 0, 0, ""
+			hideWhy = "游戏窗口变了或不在前台"
+			return nil, nil, 0, 0, "", hideWhy
 		}
 	}
 	// 第几屏(每次都记, 用来数屏和扣掉刷新池里见过的卡)
@@ -134,7 +136,7 @@ func augOverlayCards() ([]augCard, *thinkView, int, int, string) {
 		fmt.Fprintf(&sig, "think:%d,%d,%d,%v,%s", tv.x, tv.y, tv.w, tv.res.Steps, tv.res.Conflict)
 	}
 	noteAugShown(ct.cs, tv, round)
-	return cards, tv, orgW, orgH, sig.String()
+	return cards, tv, orgW, orgH, sig.String(), ""
 }
 
 // augFrozen 当前这组卡算好的推荐内容(见 augOverlayCards)

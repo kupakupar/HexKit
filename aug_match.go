@@ -505,6 +505,7 @@ type scanResult struct {
 	ocrFail bool     // OCR 不可用
 	penta   [3]int   // 五杀乐队技能卡(不是海克斯): 每个卡位 1~4 = Q/W/E/R, 0 = 没读到
 	special string   // 不是海克斯三选一的选择界面: anvil(选属性) / penta(五杀乐队技能卡)
+	champ   int      // 本次评分使用的己方英雄 ID
 }
 
 // scanImage 对一张游戏画面做三选一识别: OCR 优先(不依赖预设位置), 不行再用图标模板
@@ -773,6 +774,7 @@ func scanByIcons(img *image.RGBA, useOCR bool) scanResult {
 	}
 	res.ok = true
 	me := session.MyChamp()
+	res.champ = me
 	var byOCR [3]string
 	if useOCR {
 		byOCR, res.ocrText = ocrCards(img, res.hits)

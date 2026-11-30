@@ -107,6 +107,79 @@ func TestArchLineEndings(t *testing.T) {
 	}
 }
 
+func checkSyscallNewCallback(fset *token.FileSet, relSlash string, f *ast.File) (int, []string) {
+	scAliases := map[string]bool{}
+	var errs []string
+	for _, imp := range f.Imports {
+		if imp.Path.Value != `"syscall"` {
+			continue
+		}
+		if imp.Name == nil {
+			scAliases["syscall"] = true
+			continue
+		}
+		switch imp.Name.Name {
+		case "_":
+		case ".":
+			pos := fset.Position(imp.Pos())
+			errs = append(errs, fmt.Sprintf("%s:%d 禁止 dot-import \"syscall\"", relSlash, pos.Line))
+		default:
+			scAliases[imp.Name.Name] = true
+		}
+	}
+	if len(scAliases) == 0 {
+		return 0, errs
+	}
+	total := 0
+	var walk func(n ast.Node, loopDepth int)
+	walk = func(n ast.Node, loopDepth int) {
+		if n == nil {
+			return
+		}
+		switch x := n.(type) {
+		case *ast.ForStmt, *ast.RangeStmt:
+			ast.Inspect(x, func(inner ast.Node) bool {
+				if inner == x {
+					return true
+				}
+				walk(inner, loopDepth+1)
+				return false
+			})
+			return
+		case *ast.CallExpr:
+			if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
+				if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Obj == nil && scAliases[pkg.Name] &&
+					(sel.Sel.Name == "NewCallback" || sel.Sel.Name == "NewCallbackCDecl") {
+					total++
+					if loopDepth > 0 {
+						pos := fset.Position(x.Pos())
+						errs = append(errs, fmt.Sprintf("%s:%d 禁止在循环内调用 %s.%s", relSlash, pos.Line, pkg.Name, sel.Sel.Name))
+					}
+					for _, arg := range x.Args {
+						walk(arg, loopDepth)
+					}
+					return
+				}
+			}
+		case *ast.SelectorExpr:
+			if pkg, ok := x.X.(*ast.Ident); ok && pkg.Obj == nil && scAliases[pkg.Name] &&
+				(x.Sel.Name == "NewCallback" || x.Sel.Name == "NewCallbackCDecl") {
+				total++
+				pos := fset.Position(x.Pos())
+				errs = append(errs, fmt.Sprintf("%s:%d 禁止将 %s.%s 作为函数值逃逸", relSlash, pos.Line, pkg.Name, x.Sel.Name))
+				return
+			}
+		}
+		for _, child := range astChildren(n) {
+			walk(child, loopDepth)
+		}
+	}
+	for _, decl := range f.Decls {
+		walk(decl, 0)
+	}
+	return total, errs
+}
+
 func TestArchSyscallNewCallbackBudget(t *testing.T) {
 	root := moduleRoot(t)
 	files := walkGoFiles(t, root, false)
@@ -114,46 +187,15 @@ func TestArchSyscallNewCallbackBudget(t *testing.T) {
 	total := 0
 	for _, fp := range files {
 		rel, _ := filepath.Rel(root, fp)
+		relSlash := filepath.ToSlash(rel)
 		f, err := parser.ParseFile(fset, fp, nil, 0)
 		if err != nil {
-			t.Fatalf("解析 %s 失败: %v", rel, err)
+			t.Fatalf("解析 %s 失败: %v", relSlash, err)
 		}
-		var walk func(n ast.Node, loopDepth int)
-		walk = func(n ast.Node, loopDepth int) {
-			if n == nil {
-				return
-			}
-			switch x := n.(type) {
-			case *ast.ForStmt, *ast.RangeStmt:
-				ast.Inspect(x, func(inner ast.Node) bool {
-					if inner == x {
-						return true
-					}
-					walk(inner, loopDepth+1)
-					return false
-				})
-				return
-			case *ast.CallExpr:
-				if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
-					if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "syscall" &&
-						(sel.Sel.Name == "NewCallback" || sel.Sel.Name == "NewCallbackCDecl") {
-						total++
-						pos := fset.Position(x.Pos())
-						if loopDepth > 0 {
-							t.Errorf("%s:%d 禁止在循环内调用 syscall.%s", rel, pos.Line, sel.Sel.Name)
-						}
-					}
-				}
-			}
-			for _, child := range astChildren(n) {
-				walk(child, loopDepth)
-			}
-		}
-		for _, decl := range f.Decls {
-			if _, isFunc := decl.(*ast.FuncDecl); !isFunc {
-				// 允许包级一次性初始化 syscall.NewCallback
-			}
-			walk(decl, 0)
+		cnt, errs := checkSyscallNewCallback(fset, relSlash, f)
+		total += cnt
+		for _, msg := range errs {
+			t.Error(msg)
 		}
 	}
 	if total > 2 {
@@ -324,6 +366,21 @@ func dbgenRootIdent(e ast.Expr) *ast.Ident {
 	}
 }
 
+func dbgenSliceOrParenIdent(e ast.Expr) *ast.Ident {
+	for {
+		switch x := e.(type) {
+		case *ast.ParenExpr:
+			e = x.X
+		case *ast.SliceExpr:
+			e = x.X
+		case *ast.Ident:
+			return x
+		default:
+			return nil
+		}
+	}
+}
+
 func checkDBGenNoMutableRunGlobals(fset *token.FileSet, relSlash string, f *ast.File) []string {
 	allowedVars := map[string]bool{
 		// 哨兵错误
@@ -373,30 +430,68 @@ func checkDBGenNoMutableRunGlobals(fset *token.FileSet, relSlash string, f *ast.
 		if !ok || fd.Body == nil {
 			continue
 		}
+		aliases := map[string]bool{}
+		isRefOrAlias := func(id *ast.Ident) bool {
+			return isPkgTable(id) || (id != nil && aliases[id.Name])
+		}
+		changed := true
+		for changed {
+			changed = false
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.AssignStmt:
+					for i, rhs := range x.Rhs {
+						if i >= len(x.Lhs) {
+							continue
+						}
+						if rid := dbgenSliceOrParenIdent(rhs); isRefOrAlias(rid) {
+							if lid, ok := x.Lhs[i].(*ast.Ident); ok && !aliases[lid.Name] {
+								aliases[lid.Name] = true
+								changed = true
+							}
+						}
+					}
+				case *ast.ValueSpec:
+					for i, val := range x.Values {
+						if i >= len(x.Names) {
+							continue
+						}
+						if rid := dbgenSliceOrParenIdent(val); isRefOrAlias(rid) {
+							nm := x.Names[i].Name
+							if !aliases[nm] {
+								aliases[nm] = true
+								changed = true
+							}
+						}
+					}
+				}
+				return true
+			})
+		}
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.AssignStmt:
 				for _, lhs := range x.Lhs {
-					if id := dbgenRootIdent(lhs); isPkgTable(id) {
+					if id := dbgenRootIdent(lhs); isRefOrAlias(id) {
 						pos := fset.Position(x.Pos())
 						errs = append(errs, fmt.Sprintf("%s:%d 禁止写入只读查找表 %s", relSlash, pos.Line, id.Name))
 					}
 				}
 			case *ast.IncDecStmt:
-				if id := dbgenRootIdent(x.X); isPkgTable(id) {
+				if id := dbgenRootIdent(x.X); isRefOrAlias(id) {
 					pos := fset.Position(x.Pos())
 					errs = append(errs, fmt.Sprintf("%s:%d 禁止修改只读查找表 %s", relSlash, pos.Line, id.Name))
 				}
 			case *ast.CallExpr:
 				if fn, ok := x.Fun.(*ast.Ident); ok && fn.Name == "delete" && fn.Obj == nil && len(x.Args) > 0 {
-					if id := dbgenRootIdent(x.Args[0]); isPkgTable(id) {
+					if id := dbgenRootIdent(x.Args[0]); isRefOrAlias(id) {
 						pos := fset.Position(x.Pos())
 						errs = append(errs, fmt.Sprintf("%s:%d 禁止 delete 只读查找表 %s", relSlash, pos.Line, id.Name))
 					}
 				}
 			case *ast.UnaryExpr:
 				if x.Op == token.AND {
-					if id := dbgenRootIdent(x.X); isPkgTable(id) {
+					if id := dbgenRootIdent(x.X); isRefOrAlias(id) {
 						pos := fset.Position(x.Pos())
 						errs = append(errs, fmt.Sprintf("%s:%d 禁止取只读查找表地址 %s", relSlash, pos.Line, id.Name))
 					}
@@ -427,13 +522,14 @@ func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
 
 func checkStateOwnership(fset *token.FileSet, relSlash string, f *ast.File) []string {
 	owners := map[string]string{
-		"lcuAuto":  "lcufeat.go",
-		"relic":    "relic.go",
-		"augState": "augrec.go",
-		"scanBusy": "augrec.go",
-		"augGeo":   "aug_match.go",
-		"augGeoMu": "aug_match.go",
-		"calib":    "dev_http.go",
+		"lcuAuto":     "lcufeat.go",
+		"relic":       "relic.go",
+		"augState":    "augrec.go",
+		"scanBusy":    "augrec.go",
+		"augGeo":      "aug_match.go",
+		"augGeoMu":    "aug_match.go",
+		"calib":       "dev_http.go",
+		"devFakeGame": "gui_gamewin.go",
 	}
 	var errs []string
 	for _, decl := range f.Decls {
@@ -580,12 +676,22 @@ func TestArchGuardsRejectBypasses(t *testing.T) {
 		}
 	}
 	for name, src := range map[string]string{
-		"write_map":  `package dbgen; func f() { tagMap["x"] = "y" }`,
-		"del_map":    `package dbgen; func f() { delete(tagMap, "x") }`,
-		"addr_slice": `package dbgen; func f() { _ = &champTierCut[0] }`,
+		"write_map":         `package dbgen; func f() { tagMap["x"] = "y" }`,
+		"del_map":           `package dbgen; func f() { delete(tagMap, "x") }`,
+		"addr_slice":        `package dbgen; func f() { _ = &champTierCut[0] }`,
+		"alias_del_map":     `package dbgen; func f() { alias := tagMap; delete(alias, "x") }`,
+		"alias_write_slice": `package dbgen; func f() { alias := champTierCut[:]; alias[0].Tier = 9 }`,
 	} {
 		if errs := checkDBGenNoMutableRunGlobals(fset, "internal/dbgen/bad.go", parse(src)); len(errs) == 0 {
 			t.Errorf("checkDBGenNoMutableRunGlobals 未拦截反例 %s", name)
+		}
+	}
+	for name, src := range map[string]string{
+		"sc_alias_loop": `package main; import sc "syscall"; func f() { for { sc.NewCallback(nil) } }`,
+		"sc_func_val":   `package main; import "syscall"; func f() { fn := syscall.NewCallback; _ = fn }`,
+	} {
+		if _, errs := checkSyscallNewCallback(fset, "bad.go", parse(src)); len(errs) == 0 {
+			t.Errorf("checkSyscallNewCallback 未拦截反例 %s", name)
 		}
 	}
 }

@@ -87,7 +87,7 @@ func TestAugPreview(t *testing.T) {
 		}
 	}
 	*flagDev = true
-	augTestSetOffer(res.choices, img.Bounds().Dx(), img.Bounds().Dy(), champ)
+	augSetTestOffer(res.choices, img.Bounds().Dx(), img.Bounds().Dy(), champ)
 	out := devPreview(img)
 	if os.Getenv("HEXKIT_PREVIEW_WARM") != "" { // 等图标下载完再画一次(配 HEXKIT_DATADIR 指到固定目录, 下次直接用缓存)
 		for g, i := imgGen(), 0; i < 40; i++ {

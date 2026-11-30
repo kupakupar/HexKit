@@ -3,6 +3,7 @@ package main
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -17,7 +18,7 @@ var gameWinCache struct {
 
 // gameWinNow 游戏窗口及客户区(屏幕物理坐标); ok=false 表示没有游戏窗口或已最小化
 func gameWinNow() (hwnd uintptr, x, y, w, h int, ok bool) {
-	if devFakeGame { // 开发模式: 用主屏模拟游戏窗口(没开游戏也能看覆盖层)
+	if devFakeGame.Load() { // 开发模式: 用主屏模拟游戏窗口(没开游戏也能看覆盖层)
 		return 1, 0, 0, GetSystemMetrics(0), GetSystemMetrics(1), true
 	}
 	gameWinCache.Lock()
@@ -37,10 +38,12 @@ func gameWinNow() (hwnd uintptr, x, y, w, h int, ok bool) {
 	return
 }
 
-var devFakeGame bool
+var devFakeGame atomic.Bool
+
+func setDevFakeGame(on bool) { devFakeGame.Store(on) }
 
 func gameIsForeground(hwnd uintptr) bool {
-	if devFakeGame {
+	if devFakeGame.Load() {
 		return true
 	}
 	fg, _, _ := procGetForegroundWindow.Call()

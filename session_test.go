@@ -82,3 +82,27 @@ func TestParseTrustedKeysToleratesBadEntry(t *testing.T) {
 		t.Fatalf("客户端公钥解析遇到坏条目时应保留其余有效公钥: got=%d", len(ks))
 	}
 }
+
+func TestDevFakeGameAndTestOfferChamp(t *testing.T) {
+	defer func() {
+		setDevFakeGame(false)
+		augClearOffer()
+	}()
+
+	setDevFakeGame(true)
+	if !gameIsForeground(0) {
+		t.Fatal("开启 devFakeGame 后 gameIsForeground 应返回 true")
+	}
+	setDevFakeGame(false)
+	if gameIsForeground(0) {
+		t.Fatal("关闭 devFakeGame 后 hwnd=0 不应判为前台")
+	}
+
+	cs := []augChoice{{ID: "1205", Name: "全心全意", CardL: 100, CardT: 100, CardR: 300, CardB: 400}}
+	augSetManualOffer(cs, 222)
+	augSetTestOffer(cs, 1920, 1080, 103)
+	ok, _, _, _, _, _, _, champ, got := augOverlaySnapshot(true)
+	if !ok || champ != 103 || len(got) != 1 {
+		t.Fatalf("augSetTestOffer 应更新当前英雄为 103，实际 ok=%v champ=%d len=%d", ok, champ, len(got))
+	}
+}

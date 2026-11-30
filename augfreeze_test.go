@@ -34,7 +34,7 @@ func TestAugOverlayFrozen(t *testing.T) {
 			s.myGold, s.enemy, s.myItems, s.myItemsOK = gold, enemy, items, true
 			s.liveOK, s.liveAt, s.gameTime, s.myLevel = true, time.Now(), 20, 3
 		})
-		augTestSetOffer(cs, 2560, 1440, 240)
+		augSetTestOffer(cs, 2560, 1440, 240)
 	}
 	set(1400, []int{1, 2, 3, 4, 5}, nil)
 	_, _, _, _, sig1 := augOverlayCards()

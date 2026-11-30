@@ -51,7 +51,7 @@ internal/dbpub               (Ed25519 签名/验签；ParsePublicKeys 严格模�
      - `dbUpd.mu -> session.mu`（`SwapDBIfIdle`）
      - `session.variantSaveMu -> session.mu`（`SelectVariant` / `SelectCurrentModeVariant`，磁盘原子写严格在 `session.mu` 外执行）
 2. **模块私有全局归属**：
-   - `lcuAuto` 仅归属 `lcufeat.go`；`augState`、`scanBusy` 仅归属 `augrec.go`；`augGeo`、`augGeoMu` 仅归属 `aug_match.go`；`calib` 仅归属 `dev_http.go`。
+   - `lcuAuto` 仅归属 `lcufeat.go`；`augState`、`scanBusy` 仅归属 `augrec.go`；`augGeo`、`augGeoMu` 仅归属 `aug_match.go`；`calib` 仅归属 `dev_http.go`；`devFakeGame`（原子开关）仅归属 `gui_gamewin.go`。
    - `relic` 仅归属 `relic.go`；`relicLoad` 与 `relicPersist` 严格在 `relic.mu` 之外执行，写盘通过独立 `relicSaveMu` 与单调递增 `saveSeq` 串行落盘，不阻塞 GUI 消息线程中的 `relicLabels()`。
 
 ## 5. 机器可执行架构守卫（`arch_test.go`）

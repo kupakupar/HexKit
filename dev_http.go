@@ -98,7 +98,7 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 		if p := q.Get("picked"); p != "" {
 			picked = strings.Split(p, ",")
 		}
-		devFakeGame = q.Get("fakegame") != ""
+		setDevFakeGame(q.Get("fakegame") != "")
 		session.SetDevState(devSessionUpdate{
 			devHold:   q.Get("off") == "",
 			phase:     q.Get("phase"),
@@ -289,7 +289,7 @@ func handleAug(w http.ResponseWriter, r *http.Request) {
 			"ms": ms,
 		}
 		if res.ok && q.Get("apply") != "" {
-			augSetTestOffer(res.choices, img.Bounds().Dx(), img.Bounds().Dy())
+			augSetTestOffer(res.choices, img.Bounds().Dx(), img.Bounds().Dy(), res.champ)
 			if q.Get("preview") != "" { // 覆盖层合成到这张截图上, 核对遮挡
 				p := filepath.Join(dataDir(), "aug_preview.jpg")
 				if f, err := os.Create(p); err == nil {
