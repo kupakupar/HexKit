@@ -89,12 +89,11 @@ type relicGrid struct {
 
 // relicGameTime 截图时刻的对局时间(秒): 局内接口每秒一次, 中间按本机时间补; 接口超过 3 秒没更新返回 -1
 func relicGameTime() float64 {
-	reco.Lock()
-	defer reco.Unlock()
-	if reco.liveAt.IsZero() || time.Since(reco.liveAt) > 3*time.Second {
+	liveAt, gt := session.RelicTime()
+	if liveAt.IsZero() || time.Since(liveAt) > 3*time.Second {
 		return -1
 	}
-	return reco.gameTime + time.Since(reco.liveAt).Seconds()
+	return gt + time.Since(liveAt).Seconds()
 }
 
 func greenAt(img *image.RGBA, x, y int) int {
@@ -148,9 +147,7 @@ func relicObserve(img *image.RGBA, offer bool) {
 	if t < 0 {
 		return
 	}
-	reco.Lock()
-	game, mode, mapN := reco.gameID, reco.gameMode, reco.mapNumber
-	reco.Unlock()
+	game, mode, mapN := session.RelicObserveContext()
 	if mode != "KIWI" && mode != "ARAM" {
 		return
 	}
@@ -587,9 +584,7 @@ type relicLabel struct {
 // relicLabels 现在要显示的倒计时(没刷新的显示首次刷新倒计时, 被吃的显示重生倒计时)
 func relicLabels() ([]relicLabel, int, int) {
 	t := relicGameTime()
-	reco.Lock()
-	game, mode := reco.gameID, reco.gameMode
-	reco.Unlock()
+	game, mode := session.RelicLabelsContext()
 	relic.Lock()
 	defer relic.Unlock()
 	if t < 0 || len(relic.spots) == 0 || game != relic.game || (mode != "KIWI" && mode != "ARAM") || t+5 < relic.lastT {
@@ -626,9 +621,7 @@ var relicOv struct {
 
 // relicOverlayTick 界面定时器(250ms): 局内、游戏在前台、有要显示的倒计时时才显示
 func relicOverlayTick() {
-	reco.Lock()
-	inGame := reco.inGame
-	reco.Unlock()
+	inGame := session.InGame()
 	if !inGame || lcuAutoGet().NoRelic {
 		hideWin(gui.relicWin, &relicOv.visible)
 		relicOv.sig = ""
@@ -740,4 +733,126 @@ func relicNormalize(spots []*relicSpot, W, mapN int) []*relicSpot {
 		}
 	}
 	return out
+}
+
+func relicSpotCounts() (total, cached int) {
+	relic.Lock()
+	defer relic.Unlock()
+	for _, s := range relic.spots {
+		total++
+		if s.cached {
+			cached++
+		}
+	}
+	return total, cached
+}
+
+func relicSpotsSnapshot() []relicSpot {
+	relic.Lock()
+	defer relic.Unlock()
+	out := make([]relicSpot, len(relic.spots))
+	for i, s := range relic.spots {
+		if s != nil {
+			out[i] = *s
+		}
+	}
+	return out
+}
+
+func setRelicSpotsForTest(game int64, mapN, w, h int, spots []*relicSpot) {
+	relic.Lock()
+	defer relic.Unlock()
+	relic.game, relic.mapN, relic.w, relic.h = game, mapN, w, h
+	relic.spots = spots
+}
+
+// relicFromTab 用顶部计时校准小地图上学到的血包(game = 截图那一刻的对局, 读的这段时间换了局就作废)
+func relicFromTab(game int64, img *image.RGBA, cells []relicCell, t float64) {
+	cur := session.GameID()
+	relic.Lock()
+	defer relic.Unlock()
+	if cur != game || relic.game != game || relic.mapN != 12 || len(relic.spots) != 4 || img.Rect.Dx() != relic.w || img.Rect.Dy() != relic.h {
+		return
+	}
+	var cx, cy float64
+	for _, s := range relic.spots {
+		cx, cy = cx+float64(s.X)/4, cy+float64(s.Y)/4
+	}
+	idx := map[*relicSpot]int{}
+	used := map[int]bool{}
+	for _, s := range relic.spots {
+		left := float64(s.X)-cx-(float64(s.Y)-cy) < 0 // 左下(蓝色方)半边
+		var k int
+		switch {
+		case left && s.Spawn == relicSpawns[1]:
+			k = 0
+		case left:
+			k = 1
+		case s.Spawn == relicSpawns[0]:
+			k = 2
+		default:
+			k = 3
+		}
+		if used[k] {
+			return // 两个血包落到同一格: 位置/远近没学对
+		}
+		used[k] = true
+		idx[s] = k
+	}
+	// 同一帧小地图核对: 看得清的要和计时一致
+	W, H := img.Rect.Dx(), img.Rect.Dy()
+	get := func(x, y int) int {
+		if x < 0 || y < 0 || x >= W || y >= H {
+			return 0
+		}
+		return greenAt(img, img.Rect.Min.X+x, img.Rect.Min.Y+y)
+	}
+	agree, clash := 0, 0
+	for s, k := range idx {
+		span := s.FP - s.FA
+		if span < 6 || t < s.Spawn {
+			continue
+		}
+		f := relicFeature(get, s.X, s.Y, s.R)
+		present, absent := f >= s.FA+0.65*span, f <= s.FA+0.35*span
+		c := cells[k]
+		switch {
+		case c.avail && present, !c.avail && absent:
+			agree++
+		case c.avail && absent, !c.avail && present:
+			clash++
+		}
+	}
+	if clash > 0 {
+		logf("relic: 计分板顶部的血包计时和小地图对不上(%d 处一致 %d 处矛盾), 不用", agree, clash)
+		return
+	}
+	var changes []string
+	for s, k := range idx {
+		c := cells[k]
+		switch {
+		case c.avail:
+			if s.state == 2 {
+				changes = append(changes, relicClock(s.respawn)+"→在")
+			}
+			s.state, s.absentN = 1, 0
+		case c.secs >= 0 && c.secs <= 93 && t >= s.Spawn-1: // 重生最多 92.5 秒; 首次刷新前的不用(本来就按规则倒计时)
+			r := t + float64(c.secs) + 0.5 // 显示的是取整后的秒
+			if s.state == 2 && math.Abs(s.respawn-r) > 3 {
+				// 和已有计时差得多: 可能是 OCR 读错一位(1:17 读成 0:17), 要再读到一次一样的才改
+				if s.tabPendAt.IsZero() || time.Since(s.tabPendAt) > 20*time.Second || math.Abs(s.tabPend-r) > 3 {
+					s.tabPend, s.tabPendAt = r, time.Now()
+					continue
+				}
+			}
+			if s.state != 2 || math.Abs(s.respawn-r) > 3 {
+				changes = append(changes, map[bool]string{true: relicClock(s.respawn), false: "不知道"}[s.state == 2]+"→"+relicClock(r))
+			}
+			s.state, s.respawn, s.absentN, s.tabPendAt = 2, r, 0, time.Time{}
+		}
+	}
+	tabRelicCalib.Add(1)
+	if len(changes) > 0 {
+		logf("relic: 按计分板顶部计时校准(%s, 小地图核对 %d 处一致): %s", relicClock(t), agree, strings.Join(changes, " "))
+	}
 }

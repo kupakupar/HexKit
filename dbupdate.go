@@ -121,18 +121,7 @@ func runGenDBChild() int {
 
 // dbBusy 正在选人/对局(或马上要进): 不开始更新, 已经在跑的立刻结束
 func dbBusy() bool {
-	reco.Lock()
-	defer reco.Unlock()
-	return dbBusyLocked()
-}
-
-// dbBusyLocked 同 dbBusy, 调用方持 reco 锁(锁顺序: dbUpd → reco)
-func dbBusyLocked() bool {
-	switch reco.phase {
-	case "ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect":
-		return true
-	}
-	return reco.inGame || reco.liveOK
+	return session.BusyForUpdate()
 }
 
 func dbUpdateLoop() {
@@ -171,16 +160,12 @@ func dbUpdateTick() {
 		_ = dbUpd.cmd.Process.Kill()
 		logf("dbupdate: 进入选人/对局, 暂停推荐库更新")
 	}
-	// 新库等空闲再切换: 持 reco 锁再确认一次空闲并换库, 选人/对局开始的那一刻不会插进来
+	// 新库等空闲再切换: 持 session 锁再确认一次空闲并换库, 选人/对局开始的那一刻不会插进来
 	if dbUpd.pending != nil && !busy {
 		old := curDB()
-		reco.Lock()
-		if dbBusyLocked() {
-			reco.Unlock()
+		if !session.SwapDBIfIdle(func() { setDB(dbUpd.pending) }) {
 			return
 		}
-		setDB(dbUpd.pending)
-		reco.Unlock()
 		logf("dbupdate: 已切换到新推荐库(生成 %s, 海克斯胜率 %s, 出装 %s)", dbUpd.pending.Generated, dbUpd.pending.AugWRPatch, metaPatch(dbUpd.pending, "mayhem"))
 		if dbUpd.manual || old == nil || old.Patch != dbUpd.pending.Patch || old.AugWRPatch != dbUpd.pending.AugWRPatch {
 			guiNotify("推荐数据已更新", fmt.Sprintf("统计 %s · 海克斯胜率 %s · 出装 %s", dbUpd.pending.Patch, dbUpd.pending.AugWRPatch, metaPatch(dbUpd.pending, "mayhem")))

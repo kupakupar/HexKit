@@ -38,9 +38,9 @@ func TestRerollEVSpeed(t *testing.T) {
 }
 
 func TestNoteScreen(t *testing.T) {
-	reco.Lock()
-	reco.gameID, reco.gameTime, reco.myLevel = 4242, 20, 3
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 4242, 20, 3
+	})
 	if r := noteScreen([]string{"a", "b", "c"}); r != 1 {
 		t.Fatalf("第一屏 = %d", r)
 	}
@@ -50,9 +50,7 @@ func TestNoteScreen(t *testing.T) {
 	if r := noteScreen([]string{"e", "f", "g"}); r != 0 { // 等级 3 还不能有第二屏 → 不确定
 		t.Fatalf("等级不够应为不确定, 得到 %d", r)
 	}
-	reco.Lock()
-	reco.myLevel = 8
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 8 })
 	if r := noteScreen([]string{"e", "f", "h"}); r != 2 {
 		t.Fatalf("第二屏 = %d", r)
 	}
@@ -60,9 +58,9 @@ func TestNoteScreen(t *testing.T) {
 		t.Errorf("见过的卡 %v", s)
 	}
 	// 三张全刷了(和之前都不重叠, 等级不够出新一屏): 先暂放, 3 秒后并进上一屏, 不会多数出一屏
-	reco.Lock()
-	reco.gameID, reco.gameTime, reco.myLevel = 4244, 20, 3
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 4244, 20, 3
+	})
 	noteScreen([]string{"a", "b", "c"})
 	if r := noteScreen([]string{"p", "q", "r"}); r != 0 {
 		t.Fatalf("全刷后应暂不确定, 得到 %d", r)
@@ -73,16 +71,14 @@ func TestNoteScreen(t *testing.T) {
 	if r := noteScreen([]string{"p", "q", "r"}); r != 1 {
 		t.Fatalf("等级一直没跟上: 应并进第一屏, 得到 %d", r)
 	}
-	reco.Lock()
-	reco.myLevel = 7
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 7 })
 	if r := noteScreen([]string{"s", "t", "u"}); r != 2 {
 		t.Fatalf("7 级的新一屏应是第二屏, 得到 %d", r)
 	}
 	// 中途打开程序(第一屏在开局 90 秒之后才看到): 不确定
-	reco.Lock()
-	reco.gameID, reco.gameTime = 4343, 600
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime = 4343, 600
+	})
 	if r := noteScreen([]string{"x", "y", "z"}); r != 0 {
 		t.Fatalf("中途打开应不确定, 得到 %d", r)
 	}
@@ -121,38 +117,28 @@ func TestNoteScreenWorlds(t *testing.T) {
 		headliner.game, headliner.band = 0, ""
 		headliner.Unlock()
 	}()
-	reco.Lock()
-	reco.gameID, reco.gameTime, reco.myLevel = 5151, 20, 3
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 5151, 20, 3
+	})
 	headliner.Lock()
 	headliner.game, headliner.band = 5151, "Worlds"
 	headliner.Unlock()
 
 	noteScreen([]string{"a1", "a2", "a3"})
-	reco.Lock()
-	reco.myLevel = 7
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 7 })
 	noteScreen([]string{"b1", "b2", "b3"})
-	reco.Lock()
-	reco.myLevel = 11
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 11 })
 	noteScreen([]string{"c1", "c2", "c3"})
-	reco.Lock()
-	reco.myLevel = 15
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 15 })
 	noteScreen([]string{"d1", "d2", "d3"})
 
 	// 20 级时还没解锁第 5 屏: 不确定
-	reco.Lock()
-	reco.myLevel = 20
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 20 })
 	if r := noteScreen([]string{"e1", "e2", "e3"}); r != 0 {
 		t.Fatalf("20 级未满 21 级不应算第 5 屏, 得到 %d", r)
 	}
 	// 到 21 级首帧立即解锁第 5 屏(分轮修正返回 4, 屏记录有 5 屏供计分板第 5 格匹配)
-	reco.Lock()
-	reco.myLevel = 21
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) { s.myLevel = 21 })
 	if r := noteScreen([]string{"e1", "e2", "e3"}); r != 4 {
 		t.Fatalf("超级粉丝 21 级第 5 屏分轮修正应按 4 算, 得到 %d", r)
 	}
@@ -164,9 +150,9 @@ func TestNoteScreenWorlds(t *testing.T) {
 	headliner.Lock()
 	headliner.game, headliner.band = 5152, ""
 	headliner.Unlock()
-	reco.Lock()
-	reco.gameID, reco.gameTime, reco.myLevel = 5152, 20, 21
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 5152, 20, 21
+	})
 	noteScreen([]string{"a1", "a2", "a3"})
 	noteScreen([]string{"b1", "b2", "b3"})
 	noteScreen([]string{"c1", "c2", "c3"})

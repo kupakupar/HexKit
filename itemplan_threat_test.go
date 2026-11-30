@@ -13,25 +13,21 @@ func TestUrgentDefense(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
-		lcuAuto.Lock()
-		lcuAuto.BuildStyle = ""
-		lcuAuto.Unlock()
-		reco.Lock()
-		reco.liveThreat = nil
-		reco.Unlock()
+		setBuildStyleForTest("")
+		session.setForTest(func(st *sessionState) {
+			st.liveThreat = nil
+		})
 	}()
 	plan := func(champ int, items []int, th *liveThreat, style string) *itemPlan {
-		lcuAuto.Lock()
-		lcuAuto.BuildStyle = style
-		lcuAuto.Unlock()
-		reco.Lock()
-		reco.variant = map[int]string{}
-		reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = champ, "KIWI", 0, nil
-		reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, nil, nil, false
-		reco.liveThreat = th
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, 0
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		setBuildStyleForTest(style)
+		session.setForTest(func(st *sessionState) {
+			st.variant = map[int]string{}
+			st.myChamp, st.gameMode, st.queueID, st.augPicked = champ, "KIWI", 0, nil
+			st.ally, st.enemy, st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, nil, nil, false
+			st.liveThreat = th
+			st.myItems, st.myItemsOK, st.myGold = items, true, 0
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 	next := func(p *itemPlan) (string, string) {

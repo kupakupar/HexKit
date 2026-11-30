@@ -76,10 +76,10 @@ func keepStable(st *slotTrack, c augChoice, H int) {
 	}
 }
 
-// trackOffer 用这次新读到的卡更新卡位记忆, 返回稳定的卡列表(按卡位从左到右, 已 markBest)。调用方持 augState 锁
-func trackOffer(read []augChoice, fresh [3]bool, H int, now time.Time) []augChoice {
+// trackOffer 用这次新读到的卡更新卡位记忆, 返回稳定的卡列表(按卡位从左到右, 已 markBest)。
+func trackOffer(slots *[3]slotTrack, active bool, read []augChoice, fresh [3]bool, H int, now time.Time) []augChoice {
 	held := map[string]int{} // 已采信的卡 → 卡位
-	for k, st := range augState.slots {
+	for k, st := range slots {
 		if st.c.ID != "" {
 			held[st.c.ID] = k
 		}
@@ -91,7 +91,7 @@ func trackOffer(read []augChoice, fresh [3]bool, H int, now time.Time) []augChoi
 			continue
 		}
 		done[k] = true // 每个卡位每次扫描只算一次
-		st := &augState.slots[k]
+		st := &slots[k]
 		st.rawID, st.rawAt = c.ID, now
 		if j, ok := held[c.ID]; ok && j != k { // 别的卡位已经是这张: 当误读
 			continue
@@ -123,12 +123,12 @@ func trackOffer(read []augChoice, fresh [3]bool, H int, now time.Time) []augChoi
 		}
 	}
 	keep := slotKeep
-	if !augState.Active { // 还没显示时只认最近读到的(别把之前零星读到、没成型的卡并进来)
+	if !active { // 还没显示时只认最近读到的(别把之前零星读到、没成型的卡并进来)
 		keep = 3 * time.Second
 	}
 	var out []augChoice
 	for k := 0; k < 3; k++ {
-		if st := augState.slots[k]; st.c.ID != "" && now.Sub(st.seen) <= keep {
+		if st := slots[k]; st.c.ID != "" && now.Sub(st.seen) <= keep {
 			c := st.c
 			c.Slot, c.Best = k, false
 			out = append(out, c)
@@ -138,10 +138,10 @@ func trackOffer(read []augChoice, fresh [3]bool, H int, now time.Time) []augChoi
 	return out
 }
 
-// slotLatestIDs 每个卡位当前的卡: 正在换卡确认中的取最近读到的(刷新后马上点了新卡)。调用方持 augState 锁
-func slotLatestIDs() [3]string {
+// slotLatestIDs 每个卡位当前的卡: 正在换卡确认中的取最近读到的(刷新后马上点了新卡)。
+func slotLatestIDs(slots *[3]slotTrack) [3]string {
 	var ids [3]string
-	for k, st := range augState.slots {
+	for k, st := range slots {
 		ids[k] = st.c.ID
 		if st.pendID != "" && st.rawID == st.pendID { // 最近一次读到的就是待确认的新卡(读回旧卡时 pend 会清掉)
 			ids[k] = st.rawID

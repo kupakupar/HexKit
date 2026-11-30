@@ -122,9 +122,8 @@ func decisionOffer(picked string, prior []string) {
 	if !fresh || len(r.Cards) == 0 || !in { // 点的卡不在这一轮显示的卡里: 快照不是这一轮的, 不记
 		return
 	}
-	reco.Lock()
-	r.Game, r.Champ, r.Prior = reco.gameID, reco.myChamp, prior
-	reco.Unlock()
+	r.Game, r.Champ = session.GameAndChamp()
+	r.Prior = prior
 	if p := computeItemPlan(); p != nil {
 		for _, row := range p.Rows {
 			if row.State == "owned" {
@@ -197,9 +196,7 @@ func decisionResultOnce() bool {
 	if win == nil {
 		return false
 	}
-	reco.Lock()
-	prior := append([]string(nil), reco.augPicked...)
-	reco.Unlock()
+	prior := session.AugPicked()
 	decisionWrite(decisionRec{Kind: "result", Game: eog.GameID, Champ: eog.Local.ChampionID, Prior: prior, Win: win})
 	go decisionPicks(eog.GameID, eog.Local.ChampionID, prior)
 	decisionMu.Lock()
@@ -273,14 +270,7 @@ func decisionPicks(gameID int64, myChamp int, inGame []string) {
 func logGameSummary() {
 	screens, reliable, seen := screenCards()
 	reads, picks := tabSummary()
-	relic.Lock()
-	nSpots, cached := len(relic.spots), 0
-	for _, s := range relic.spots {
-		if s.cached {
-			cached++
-		}
-	}
-	relic.Unlock()
+	nSpots, cached := relicSpotCounts()
 	logf("局末汇总: 三选一 %d 屏(见过 %d 张卡, 第几屏%s) | 计分板读到 %d 次, 认出已选 %d 张 | 血包位置 %d 个(上局存的 %d 个), 计分板校准 %d 次",
 		len(screens), len(seen), map[bool]string{true: "数得准", false: "数不准"}[reliable], reads, picks, nSpots, cached, tabRelicCalib.Load())
 	tabRelicCalib.Store(0)

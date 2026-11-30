@@ -57,9 +57,9 @@ func tabTestSetup(t *testing.T, seen [][]string) {
 	imgCache.Lock()
 	imgCache.raw[champSrc(c)] = icon
 	imgCache.Unlock()
-	reco.Lock()
-	reco.gameID, reco.myChamp, reco.augPicked = 11385465280, 240, nil
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.myChamp, st.augPicked = 11385465280, 240, nil
+	})
 	augScreens.Lock()
 	augScreens.game, augScreens.reliable = 11385465280, true
 	augScreens.screens, augScreens.seen = nil, map[string]bool{}
@@ -111,9 +111,7 @@ func tabBoardReal(t *testing.T, p string) {
 	}
 	// 两帧一样才采信
 	tabObserve(img)
-	reco.Lock()
-	p1 := append([]string(nil), reco.augPicked...)
-	reco.Unlock()
+	p1 := session.AugPicked()
 	if len(p1) != 0 {
 		t.Fatalf("一帧就采信了: %v", p1)
 	}
@@ -121,9 +119,7 @@ func tabBoardReal(t *testing.T, p string) {
 	tabState.lastRead = time.Time{}
 	tabState.Unlock()
 	tabObserve(img)
-	reco.Lock()
-	p2 := append([]string(nil), reco.augPicked...)
-	reco.Unlock()
+	p2 := session.AugPicked()
 	if len(p2) != 1 || p2[0] != "2141" {
 		t.Fatalf("两帧后已选应为 [2141], 得到 %v", p2)
 	}
@@ -229,20 +225,17 @@ func TestRelicFromTab(t *testing.T) {
 		if err := tabRelicTimes(img, cells); err != nil {
 			t.Skip("OCR 不可用:", err)
 		}
-		reco.Lock()
-		reco.gameID = 4242
-		reco.Unlock()
-		relic.Lock()
-		relic.game, relic.mapN, relic.w, relic.h = 4242, 12, 2560, 1440
-		relic.spots = relicNormalize([]*relicSpot{{X: 2351, Y: 1327, R: 4, Spawn: 150, FP: 26, FA: 2}, {X: 2451, Y: 1233, R: 3, Spawn: 150, FP: 54, FA: 1}}, 2560, 12)
-		relic.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.gameID = 4242
+		})
+		setRelicSpotsForTest(4242, 12, 2560, 1440, relicNormalize([]*relicSpot{{X: 2351, Y: 1327, R: 4, Spawn: 150, FP: 26, FA: 2}, {X: 2451, Y: 1233, R: 3, Spawn: 150, FP: 54, FA: 1}}, 2560, 12))
 		relicFromTab(4242, img, cells, tc.gt)
-		relic.Lock()
-		for _, s := range relic.spots {
+		spots := relicSpotsSnapshot()
+		for _, s := range spots {
 			t.Logf("%s gt=%.0f (%d,%d) spawn=%.0f state=%d respawn=%.1f", tc.name, tc.gt, s.X, s.Y, s.Spawn, s.state, s.respawn)
 		}
 		got := map[string]int{}
-		for _, s := range relic.spots {
+		for _, s := range spots {
 			switch {
 			case s.state == 1:
 				got["在"]++
@@ -250,7 +243,6 @@ func TestRelicFromTab(t *testing.T) {
 				got["计时"]++
 			}
 		}
-		relic.Unlock()
 		switch tc.name {
 		case "tab2.jpg": // 0:32(未首刷) / 在 / 1:24 / 0:32(未首刷)
 			if got["在"] != 1 || got["计时"] != 1 {
@@ -279,23 +271,21 @@ func TestTabMergePicks(t *testing.T) {
 		{nil, [sbSlots]string{"A", "B", "C"}, 3, "A,B,C"},              // 全靠计分板
 		{[]string{"A", "B", "C"}, [sbSlots]string{"C", "A"}, 3, "C,A"}, // 位置以计分板为准, 第三格的点击记录(C)已被第一格用掉
 	} {
-		reco.Lock()
-		reco.gameID, reco.augPicked = 77, tc.old
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.gameID, st.augPicked = 77, tc.old
+		})
 		tabMergePicks(77, tc.picks, tc.filled, nil)
-		reco.Lock()
-		got := strings.Join(reco.augPicked, ",")
-		reco.Unlock()
+		got := strings.Join(session.AugPicked(), ",")
 		if got != tc.want {
 			t.Errorf("old=%v picks=%v filled=%d: 得到 %s, 应为 %s", tc.old, tc.picks, tc.filled, got, tc.want)
 		}
 	}
-	reco.Lock()
-	reco.gameID, reco.augPicked = 78, nil
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.augPicked = 78, nil
+	})
 	tabMergePicks(77, [sbSlots]string{"A"}, 1, nil)
-	if len(reco.augPicked) != 0 {
-		t.Errorf("上一局的读数写进了新局: %v", reco.augPicked)
+	if picked := session.AugPicked(); len(picked) != 0 {
+		t.Errorf("上一局的读数写进了新局: %v", picked)
 	}
 }
 
@@ -307,21 +297,16 @@ func TestRelicTabOverrideConfirm(t *testing.T) {
 	if err := tabRelicTimes(img, cells); err != nil {
 		t.Skip("OCR 不可用:", err)
 	}
-	reco.Lock()
-	reco.gameID = 4243
-	reco.Unlock()
-	relic.Lock()
-	relic.game, relic.mapN, relic.w, relic.h = 4243, 12, 2560, 1440
-	relic.spots = relicNormalize([]*relicSpot{{X: 2351, Y: 1327, R: 4, Spawn: 150, FP: 26, FA: 2}, {X: 2451, Y: 1233, R: 3, Spawn: 150, FP: 54, FA: 1}}, 2560, 12)
-	relic.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID = 4243
+	})
+	setRelicSpotsForTest(4243, 12, 2560, 1440, relicNormalize([]*relicSpot{{X: 2351, Y: 1327, R: 4, Spawn: 150, FP: 26, FA: 2}, {X: 2451, Y: 1233, R: 3, Spawn: 150, FP: 54, FA: 1}}, 2560, 12))
 	relicFromTab(4243, img, cells, 162) // 1:17 → 239.5
 	bad := append([]relicCell(nil), cells...)
 	bad[1].secs = 17 // 读错一位
 	relicFromTab(4243, img, bad, 162)
 	resp := func() float64 {
-		relic.Lock()
-		defer relic.Unlock()
-		for _, s := range relic.spots {
+		for _, s := range relicSpotsSnapshot() {
 			if s.Spawn == 105 && s.X < 2400 {
 				return s.respawn
 			}

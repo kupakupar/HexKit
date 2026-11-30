@@ -11,13 +11,15 @@ func TestItemPlanBudget(t *testing.T) {
 	if curDB() == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+	})
 	setup := func(items []int, gold float64, mode string) *itemPlan {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.queueID = 222, mode, 0
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, gold
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp, st.gameMode, st.queueID = 222, mode, 0
+			st.myItems, st.myItemsOK, st.myGold = items, true, gold
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 	for _, tc := range []struct {

@@ -253,9 +253,7 @@ func scanByOCR(img *image.RGBA) scanResult {
 		return res
 	}
 	sort.Slice(picked, func(a, c int) bool { return picked[a].s.x0 < picked[c].s.x0 })
-	reco.Lock()
-	me := reco.myChamp
-	reco.Unlock()
+	me := session.MyChamp()
 	for _, h := range picked {
 		ch := augChoiceOf(h.id, me)
 		ch.By, ch.Slot, ch.Score = "ocr", slotOfX((h.s.x0+h.s.x1)/2-float64(b.Min.X), W, H), round3(h.sim)
@@ -316,9 +314,7 @@ func scanBands(img *image.RGBA) (res scanResult, fresh [3]bool) {
 	b := img.Bounds()
 	W, H := float64(b.Dx()), float64(b.Dy())
 	res.w, res.h = b.Dx(), b.Dy()
-	reco.Lock()
-	me := reco.myChamp
-	reco.Unlock()
+	me := session.MyChamp()
 	anyText := false
 	nAnvil := 0
 	var penta [3]int // 五杀乐队技能卡: 1~4 = Q/W/E/R

@@ -15,11 +15,11 @@ func TestAugReason(t *testing.T) {
 	if curDB() == nil || curDB().byID[147] == nil || curDB().byID[147].AMean == 0 {
 		t.Skip("推荐库里没有萨勒芬妮的海克斯胜率")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(s *sessionState) { s.variant = map[int]string{} })
 	run := func(name string, ids []string, picked []string) []augChoice {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.augPicked = 147, "KIWI", picked
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.myChamp, s.gameMode, s.augPicked = 147, "KIWI", picked
+		})
 		var cs []augChoice
 		for _, id := range ids {
 			cs = append(cs, augChoiceOf(id, 147))
@@ -101,14 +101,14 @@ func TestAugReasonAll(t *testing.T) {
 	if curDB() == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(s *sessionState) { s.variant = map[int]string{} })
 	db := curDB()
 	highRE := regexp.MustCompile(`高 (-?[0-9.]+)%`)
 	n := 0
 	for _, c := range db.Champions {
-		reco.Lock()
-		reco.myChamp, reco.gameMode = c.ID, "KIWI"
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.myChamp, s.gameMode = c.ID, "KIWI"
+		})
 		ctx := augContextNow(c.ID)
 		for _, rar := range []string{"prismatic", "gold", "silver"} {
 			var ids []string

@@ -81,9 +81,7 @@ func hideWin(hwnd uintptr, visible *bool) {
 const itemsTopY, itemsDeadTopY, itemsAliveBotY, itemsBotY = 0.15, 0.47, 0.46, 0.95
 
 func itemsOverlayTick() {
-	reco.Lock()
-	inGame := reco.inGame
-	reco.Unlock()
+	inGame := session.InGame()
 	if !inGame || lcuAutoGet().NoItems {
 		hideWin(gui.itemsWin, &itemsOv.visible)
 		itemsOv.sig = ""
@@ -131,10 +129,7 @@ func itemsOverlayTick() {
 // myDeadNow 自己是不是阵亡中(左侧出装让开死亡回顾): 局内数据新鲜且认出了自己时按它, 数据断了沿用上一次的判断
 // (不知道就当活着, 面板会往上跳到死亡回顾上)
 func myDeadNow() bool {
-	reco.Lock()
-	fresh := reco.liveOK && reco.myItemsOK && time.Since(reco.liveAt) < 6*time.Second
-	dead, game := reco.myDead, reco.gameID
-	reco.Unlock()
+	fresh, dead, game := session.DeadStatus()
 	lastDead.Lock()
 	defer lastDead.Unlock()
 	if fresh {
@@ -192,9 +187,7 @@ func devPreview(img image.Image) *image.RGBA {
 		}
 	}
 	if cards, tv, _, gh, _ := augOverlayCards(); len(cards) > 0 {
-		augState.Lock()
-		orgX, orgY := augState.orgX, augState.orgY
-		augState.Unlock()
+		orgX, orgY := augOrigin()
 		if cv, ox, oy := renderAugLabels(cards, tv, 0, gh); cv != nil {
 			blend(cv, ox-orgX, oy-orgY)
 		}
@@ -645,24 +638,8 @@ func augOverlayCards() ([]augCard, *thinkView, int, int, string) {
 	if lcuAutoGet().NoOverlay {
 		return nil, nil, 0, 0, ""
 	}
-	augState.Lock()
-	ok := augState.Active && (augState.Source == "auto" || augState.Source == "f8" || (*flagDev && augState.Source == "test"))
-	augHideWhy = ""
-	if ok && augState.Source != "test" && time.Since(augState.At) > 6*time.Second {
-		ok, augHideWhy = false, "超过 6 秒没扫到卡"
-	}
-	h, orgX, orgY, orgW, orgH, champ := augState.hwnd, augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.champ
-	// 推荐卡在这里按 markBest 重新评一次(卡位记忆合并后旧的 Best 标记可能对不上), 理由按同一结果写
-	var cs []augChoice
-	if ok {
-		for _, c := range augState.Choices {
-			if c.CardR > c.CardL && c.CardB > c.CardT {
-				c.Best = false
-				cs = append(cs, c)
-			}
-		}
-	}
-	augState.Unlock()
+	ok, why, h, orgX, orgY, orgW, orgH, champ, cs := augOverlaySnapshot(*flagDev)
+	augHideWhy = why
 	if len(cs) == 0 {
 		if ok {
 			augHideWhy = "卡没有位置"
@@ -741,9 +718,7 @@ func augContentChanged(prev, key string, ct *augContent) {
 			best = itoa(i+1) + ":" + c.Name
 		}
 	}
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	augChangeLog.Lock()
 	defer augChangeLog.Unlock()
 	if augChangeLog.game != game {
@@ -782,13 +757,7 @@ type augContent struct {
 
 // augContentKey 决定推荐内容的输入: 对局/英雄/库/第几屏/已选 + 每张卡(卡位、哪张、刷新按钮状态、认没认准)
 func augContentKey(cs []augChoice, round, champ int) string {
-	reco.Lock()
-	game := reco.gameID
-	picked := strings.Join(reco.augPicked, ",")
-	items := append([]int(nil), reco.myItems...)
-	itemsOK, nAlly, nEnemy := reco.myItemsOK, len(reco.ally), len(reco.enemy)
-	vid := reco.variant[variantKey(champ, recoMayhemLocked())]
-	reco.Unlock()
+	game, picked, items, itemsOK, nAlly, nEnemy, vid, _ := session.AugContentInputs(champ)
 	gen := ""
 	db := curDB()
 	if db != nil {
@@ -1143,13 +1112,7 @@ type augCtx struct {
 }
 
 func augContextNow(champID int) augCtx {
-	reco.Lock()
-	if champID == 0 {
-		champID = reco.myChamp
-	}
-	picked := append([]string(nil), reco.augPicked...)
-	ally, enemy := append([]int(nil), reco.ally...), append([]int(nil), reco.enemy...)
-	reco.Unlock()
+	champID, picked, ally, enemy := session.AugOfferContext(champID)
 	ctx := augCtx{champ: champByID(champID), ally: ally, enemy: enemy, picked: picked, owned: map[string]bool{}, plan: map[string]bool{}}
 	if p := computeItemPlan(); p != nil && p.Champ == ctx.champ {
 		for _, r := range p.Rows {
@@ -1474,17 +1437,7 @@ var augClick struct {
 func augClickLoop() {
 	for {
 		time.Sleep(30 * time.Millisecond)
-		augState.Lock()
-		active := augState.Active && (augState.Source == "auto" || augState.Source == "f8")
-		var rects [][4]int
-		var ids []string
-		var slots []int
-		for _, c := range augState.Choices {
-			rects = append(rects, [4]int{augState.orgX + c.CardL, augState.orgY + c.CardT, augState.orgX + c.CardR, augState.orgY + c.CardB})
-			ids = append(ids, c.ID)
-			slots = append(slots, c.Slot)
-		}
-		augState.Unlock()
+		active, rects, ids, slots := augClickTargets()
 		st, _, _ := procGetAsyncKeyState.Call(0x01)
 		down := st&0x8000 != 0
 		if !active { // 不在三选一时也跟着按键状态(否则在这期间松开, 下一次按下会被当成一直按着)
@@ -1538,20 +1491,11 @@ func augOfferClosed(choices []augChoice, latest [3]string) {
 		name = a.Name
 	}
 	if at.IsZero() || time.Since(at) > 20*time.Second || name == "" {
-		reco.Lock()
-		prior := append([]string(nil), reco.augPicked...)
-		reco.Unlock()
+		prior := session.AugPicked()
 		decisionOffer("", prior) // 没记到点了哪张: 照样记下这一屏(赛后用战绩补「选了哪张」)
 		return
 	}
-	reco.Lock()
-	n := len(reco.augPicked)
-	prior := append([]string(nil), reco.augPicked...)
-	added := n == 0 || reco.augPicked[n-1] != id
-	if added {
-		reco.augPicked = append(reco.augPicked, id)
-	}
-	reco.Unlock()
+	prior, added := session.AppendAugPicked(id)
 	logf("aug: 记录已选海克斯 %s", name)
 	if added {
 		decisionOffer(id, prior) // 在收起这一刻取快照(异步可能配上下一轮的卡)

@@ -30,23 +30,19 @@ func TestTrackOffer(t *testing.T) {
 		c.TextB = 720 + dx
 		return c
 	}
+	var slots [3]slotTrack
 	scan := func(cs ...augChoice) string {
 		var fresh [3]bool
 		for _, c := range cs {
 			fresh[c.Slot] = true
 		}
-		out := trackOffer(cs, fresh, H, time.Now())
+		out := trackOffer(&slots, true, cs, fresh, H, time.Now())
 		var ns []string
 		for _, c := range out {
 			ns = append(ns, c.Name)
 		}
 		return strings.Join(ns, " / ")
 	}
-	augState.Lock()
-	defer augState.Unlock()
-	augState.slots = [3]slotTrack{}
-	augState.Active = true // 已在显示(沿用读不到的卡位)
-	defer func() { augState.Active = false }()
 
 	want := "生机迸发 / 珠光护手 / 冰雪爆裂"
 	if got := scan(card("生机迸发", 0, 0), card("珠光护手", 1, 0), card("冰雪爆裂", 2, 0)); got != want {
@@ -69,25 +65,24 @@ func TestTrackOffer(t *testing.T) {
 		t.Errorf("同一张卡不该占两个卡位: %s", got)
 	}
 	// 刷新后只读到一次新卡就点了它: 记录已选取该卡位最新读到的
-	augState.slots = [3]slotTrack{}
+	slots = [3]slotTrack{}
 	scan(card("生机迸发", 0, 0), card("珠光护手", 1, 0), card("冰雪爆裂", 2, 0))
 	scan(card("黎明使者的坚决", 1, 0))
-	if ids := slotLatestIDs(); db.Augments[ids[1]].Name != "黎明使者的坚决" || db.Augments[augState.slots[1].c.ID].Name != "珠光护手" {
-		t.Errorf("换卡确认中: 显示仍是旧卡, 记已选应取新卡; 实际 %s / %s", db.Augments[ids[1]].Name, augState.slots[1].c.Name)
+	if ids := slotLatestIDs(&slots); db.Augments[ids[1]].Name != "黎明使者的坚决" || db.Augments[slots[1].c.ID].Name != "珠光护手" {
+		t.Errorf("换卡确认中: 显示仍是旧卡, 记已选应取新卡; 实际 %s / %s", db.Augments[ids[1]].Name, slots[1].c.Name)
 	}
 	// 空卡位误读成别的卡位已有的卡: 当误读, 原卡位不受影响
-	augState.slots = [3]slotTrack{}
+	slots = [3]slotTrack{}
 	scan(card("生机迸发", 0, 0), card("冰雪爆裂", 2, 0))
 	if got := scan(card("生机迸发", 1, 0)); got != "生机迸发 / 冰雪爆裂" {
 		t.Errorf("误读成左边那张不该挤掉它: %s", got)
 	}
 	// 位置逐帧差几个像素: 矩形和文字底不变
-	augState.slots = [3]slotTrack{}
+	slots = [3]slotTrack{}
 	scan(card("生机迸发", 0, 0), card("珠光护手", 1, 0), card("冰雪爆裂", 2, 0))
-	before := augState.slots[0].c
+	before := slots[0].c
 	scan(card("生机迸发", 0, 6), card("珠光护手", 1, -5), card("冰雪爆裂", 2, 4))
-	if after := augState.slots[0].c; after.CardL != before.CardL || after.TextB != before.TextB {
+	if after := slots[0].c; after.CardL != before.CardL || after.TextB != before.TextB {
 		t.Errorf("小抖动不该改矩形/文字底: %d→%d, %d→%d", before.CardL, after.CardL, before.TextB, after.TextB)
 	}
-	augState.slots = [3]slotTrack{}
 }

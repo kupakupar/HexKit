@@ -16,7 +16,7 @@ func TestAugEvalDump(t *testing.T) {
 	}
 	setDB(recoLoadDB())
 	db := curDB()
-	reco.variant = map[int]string{}
+	session.setForTest(func(s *sessionState) { s.variant = map[int]string{} })
 	comps := [][]int{nil, {32, 54, 89, 16, 412}}
 	type row struct {
 		Champ int       `json:"champ"`
@@ -34,9 +34,9 @@ func TestAugEvalDump(t *testing.T) {
 	var rows []row
 	rnd := rand.New(rand.NewSource(7))
 	for _, c := range db.Champions {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.augPicked = c.ID, "KIWI", nil
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.myChamp, s.gameMode, s.augPicked = c.ID, "KIWI", nil
+		})
 		ctx := augContextNow(c.ID)
 		for _, rar := range []string{"prismatic", "gold", "silver"} {
 			var ids []string

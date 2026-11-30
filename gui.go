@@ -286,10 +286,7 @@ func trayMenu() {
 	procDestroyMenu.Call(m)
 	procPostMessageW.Call(gui.tray, 0, 0, 0)
 	setFlag := func(fn func(f *lcuAutoFlags)) {
-		lcuAuto.Lock()
-		fn(&lcuAuto.lcuAutoFlags)
-		lcuAuto.Unlock()
-		lcuAutoSave()
+		lcuAutoUpdate(fn)
 	}
 	switch int(cmd) {
 	case cmdPanel:

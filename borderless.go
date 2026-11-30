@@ -52,12 +52,11 @@ func borderlessToggled(_ bool) {
 			guiNotify("强制无边框已开启", "游戏已是窗口模式, 进游戏后会自动去边框铺满全屏。")
 			return
 		}
-		lcuAuto.Lock()
-		if !lcuAuto.HavePrevMode { // 只记第一次开启前的模式
-			lcuAuto.PrevWindowMode, lcuAuto.HavePrevMode = cur, true
-		}
-		lcuAuto.Unlock()
-		lcuAutoSave()
+		lcuAutoUpdate(func(a *lcuAutoFlags) {
+			if !a.HavePrevMode { // 只记第一次开启前的模式
+				a.PrevWindowMode, a.HavePrevMode = cur, true
+			}
+		})
 		if setGameWindowMode(cli, port, token, 1) {
 			logf("borderless: 游戏显示模式 %d → 1(窗口)", cur)
 			guiNotify("强制无边框已开启", "已把游戏改成窗口模式(下一局生效), 进游戏后会自动去边框铺满全屏。")
@@ -71,10 +70,9 @@ func borderlessToggled(_ bool) {
 		if setGameWindowMode(cli, port, token, f.PrevWindowMode) {
 			logf("borderless: 恢复游戏显示模式 → %d", f.PrevWindowMode)
 			guiNotify("强制无边框已关闭", "已恢复原来的游戏显示模式(下一局生效)。")
-			lcuAuto.Lock()
-			lcuAuto.HavePrevMode = false
-			lcuAuto.Unlock()
-			lcuAutoSave()
+			lcuAutoUpdate(func(a *lcuAutoFlags) {
+				a.HavePrevMode = false
+			})
 		}
 	}
 }

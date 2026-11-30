@@ -35,11 +35,11 @@ func TestOverlayReplay(t *testing.T) {
 	recoInit()
 	loadAugTemplates()
 	champ, _ := strconv.Atoi(os.Getenv("HEXKIT_REPLAY_CHAMP"))
-	reco.Lock()
-	reco.myChamp, reco.gameMode, reco.inGame, reco.gameID = champ, "KIWI", true, 777
-	reco.liveOK, reco.liveAt, reco.myItemsOK, reco.myLevel = true, time.Now(), true, 11
-	reco.myDead = os.Getenv("HEXKIT_REPLAY_DEAD") != ""
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.myChamp, st.gameMode, st.inGame, st.gameID = champ, "KIWI", true, 777
+		st.liveOK, st.liveAt, st.myItemsOK, st.myLevel = true, time.Now(), true, 11
+		st.myDead = os.Getenv("HEXKIT_REPLAY_DEAD") != ""
+	})
 	*flagDev = false
 	type box struct{ l, t, r, b int }
 	var report strings.Builder
@@ -70,17 +70,13 @@ func TestOverlayReplay(t *testing.T) {
 		}
 		img := image.NewRGBA(im.Bounds())
 		draw.Draw(img, img.Bounds(), im, im.Bounds().Min, draw.Src)
-		reco.Lock()
-		reco.liveAt = time.Now()
-		reco.Unlock()
-		augState.Lock()
-		gen := augState.gen
-		augState.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.liveAt = time.Now()
+		})
+		gen := augCurrentGen()
 		scanSkipped.Store(false) // 同 augScanOnce 开头
 		ok := augProcessShot(img, "replay", 0, 0, 0, false, "auto", gen, champ, time.Now())
-		augState.Lock()
-		act := augState.Active
-		augState.Unlock()
+		act := augIsActive()
 		switch {
 		case ok:
 			miss = 0
@@ -128,11 +124,9 @@ func TestOverlayReplay(t *testing.T) {
 		}
 		if realtime { // 同 augWatchLoop: 三选一开着 600ms 一扫, 没开 500ms; 合成预览、存图的时间不算在间隔里
 			wait := 500 * time.Millisecond
-			augState.Lock()
-			if augState.Active {
+			if augIsActive() {
 				wait = 600 * time.Millisecond
 			}
-			augState.Unlock()
 			time.Sleep(max(0, wait-time.Since(tp)))
 		}
 	}

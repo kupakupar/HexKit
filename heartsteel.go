@@ -111,9 +111,7 @@ func detectSticker(img *image.RGBA, k int, id string) string {
 	if band != "" && band != "Heartsteel" {
 		return ""
 	}
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	sk := stickerKey{k, id}
 	stickerSeen.Lock()
 	if stickerSeen.game != game || stickerSeen.found == nil {

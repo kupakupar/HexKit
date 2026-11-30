@@ -21,10 +21,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
-
-	"hexkit/internal/atomicfile"
 )
 
 //go:embed reco_db.json
@@ -201,52 +197,6 @@ type recoDB struct {
 	from     string              // 来源: 内置 / 外部文件路径(日志、托盘状态用)
 }
 
-// ---------- 运行时状态 ----------
-
-type benchChamp struct {
-	ID       int  `json:"id"`
-	Priority bool `json:"priority,omitempty"`
-}
-
-var reco struct {
-	sync.Mutex
-	phase     string // "" / Lobby / ChampSelect / InProgress / EndOfGame ...
-	queueID   int
-	gameMode  string // KIWI = 海克斯大乱斗
-	myChamp   int
-	ally      []int
-	enemy     []int
-	bench     []benchChamp
-	benchOn   bool
-	rerolls   int            // 剩余摇骰次数
-	rerollOK  bool           // 当前模式可摇
-	inGame    bool           // 在局内 = 客户端显示对局中 或 liveclientdata 可达
-	liveOK    bool           // liveclientdata(2999) 可达
-	lcuInGame bool           // LCU gameflow 处于 InProgress
-	gameID    int64          // 当前对局 id(LCU)
-	variant   map[int]string // 手动选的流派, key = variantKey(英雄, 是否海克斯大乱斗)
-	lcuErr    string
-	devHold   bool // -dev 注入的状态, 轮询不覆盖
-	// 局内实时加权(live.go)
-	liveBoost   map[string]float64
-	liveReasons []recoReason
-	liveDmg     bool        // 局内已按各人发育加权算了对面伤害类型(阵容分析里按英雄平均的那条不再用)
-	myDeaths    int         // 本局自己的阵亡(出装风格用)
-	liveThreat  *liveThreat // 局内威胁(live.go analyzeLive)
-	avgDeaths   float64     // 本局全场平均阵亡
-	// 自己的局内状态(liveclientdata): 装备、金币、等级 → 实时出装
-	myItems   []int
-	myItemsOK bool // 局内数据里认出了自己(否则 myItems 为空不代表没买装备)
-	myGold    float64
-	myLevel   int
-	myAbil    [4]string // Q/W/E/R 的技能名(局内接口, 游戏语言)
-	myDead    bool      // 自己阵亡中(局内接口 isDead)
-	gameTime  float64
-	mapNumber int // 局内接口给的地图编号(血包位置按 分辨率+地图 记)
-	liveAt    time.Time
-	augPicked []string // 本局已选的海克斯(按点击推断)
-}
-
 type recoReason struct {
 	Text string   `json:"text"`
 	Kind string   `json:"kind"` // comp / ally / live
@@ -255,9 +205,6 @@ type recoReason struct {
 
 // isMayhemQueue 海克斯大乱斗队列: 外服 2400, 国服 3270
 func isMayhemQueue(q int) bool { return q == 2400 || q == 3270 }
-
-// recoMayhemLocked 当前对局/房间是不是海克斯大乱斗(调用方持 reco 锁)
-func recoMayhemLocked() bool { return reco.gameMode == "KIWI" || isMayhemQueue(reco.queueID) }
 
 // variantKey 流派选择按模式分开记: 海克斯大乱斗里选的不影响普通大乱斗, 反之亦然
 func variantKey(champID int, mayhem bool) int {
@@ -467,20 +414,10 @@ func loadDBFile(path string) *recoDB {
 
 func recoInit() {
 	setDB(recoLoadDB())
-	reco.variant = map[int]string{}
-	if b, err := os.ReadFile(recoVariantFile()); err == nil {
-		_ = json.Unmarshal(b, &reco.variant)
-	}
-	if reco.variant == nil { // 文件内容是 null 时 Unmarshal 会把 map 置空
-		reco.variant = map[int]string{}
-	}
+	session.InitVariants()
 	if curDB() != nil {
 		go lcuWatchLoop()
 	}
-}
-
-func recoSaveVariants() {
-	_ = atomicfile.WriteJSON(recoVariantFile(), reco.variant, "")
 }
 
 // ---------- 小工具 ----------
@@ -591,32 +528,16 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 			enc.Encode(map[string]any{"error": "没找到这个英雄"})
 			return
 		}
-		vid := q.Get("variant")
-		reco.Lock()
-		mayhem := recoMayhemLocked()
-		if vid == "" {
-			vid = reco.variant[variantKey(champ.ID, mayhem)]
-		}
-		enemy, ally := parseIDList(q.Get("enemy")), parseIDList(q.Get("ally"))
-		if !q.Has("enemy") && reco.myChamp == champ.ID {
-			enemy = append([]int(nil), reco.enemy...)
-		}
-		if !q.Has("ally") && reco.myChamp == champ.ID {
-			ally = append([]int(nil), reco.ally...)
-		}
-		live := reco.myChamp == champ.ID && reco.inGame
-		reco.Unlock()
+		vid, ally, enemy, live, mayhem := session.BuildQueryState(
+			champ.ID, q.Get("variant"), parseIDList(q.Get("ally")), parseIDList(q.Get("enemy")),
+			q.Has("ally"), q.Has("enemy"),
+		)
 		enc.Encode(buildResponse(champ, vid, ally, enemy, live, mayhem))
 
 	case "select": // 记住流派选择
 		champ := resolveChamp(q.Get("champ"))
 		if v := q.Get("variant"); champ != nil && v != "" {
-			func() {
-				reco.Lock()
-				defer reco.Unlock()
-				reco.variant[variantKey(champ.ID, recoMayhemLocked())] = v
-				recoSaveVariants()
-			}()
+			session.SelectCurrentModeVariant(champ.ID, v)
 		}
 		enc.Encode(map[string]any{"ok": true})
 
@@ -643,34 +564,32 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 			enc.Encode(map[string]any{"error": "需要 -dev 启动"})
 			return
 		}
-		reco.Lock()
-		reco.devHold = q.Get("off") == ""
-		reco.phase = q.Get("phase")
-		reco.gameMode = q.Get("mode")
-		reco.myChamp, _ = strconv.Atoi(q.Get("me"))
-		reco.ally = parseIDList(q.Get("ally"))
-		reco.enemy = parseIDList(q.Get("enemy"))
-		reco.bench = nil
+		me, _ := strconv.Atoi(q.Get("me"))
+		var bench []benchChamp
 		for _, id := range parseIDList(q.Get("bench")) {
-			reco.bench = append(reco.bench, benchChamp{ID: id})
+			bench = append(bench, benchChamp{ID: id})
 		}
-		reco.benchOn = len(reco.bench) > 0
-		reco.rerolls, _ = strconv.Atoi(q.Get("rerolls"))
-		reco.rerollOK = reco.rerolls > 0
-		reco.inGame = reco.phase == "InProgress"
-		reco.lcuErr = ""
-		devFakeGame = q.Get("fakegame") != ""
-		reco.myItems = parseIDList(q.Get("items"))
-		reco.myGold, _ = strconv.ParseFloat(q.Get("gold"), 64)
-		reco.liveOK = q.Get("live") != ""
-		reco.myItemsOK = reco.liveOK
-		reco.liveAt = time.Now().Add(time.Hour) // 开发注入的局内数据不过期
-		reco.augPicked = nil
+		rerolls, _ := strconv.Atoi(q.Get("rerolls"))
+		gold, _ := strconv.ParseFloat(q.Get("gold"), 64)
+		var picked []string
 		if p := q.Get("picked"); p != "" {
-			reco.augPicked = strings.Split(p, ",")
+			picked = strings.Split(p, ",")
 		}
-		reco.liveBoost, reco.liveReasons, reco.liveDmg, reco.liveThreat = nil, nil, false, nil
-		reco.Unlock()
+		devFakeGame = q.Get("fakegame") != ""
+		session.SetDevState(devSessionUpdate{
+			devHold:   q.Get("off") == "",
+			phase:     q.Get("phase"),
+			gameMode:  q.Get("mode"),
+			myChamp:   me,
+			ally:      parseIDList(q.Get("ally")),
+			enemy:     parseIDList(q.Get("enemy")),
+			bench:     bench,
+			rerolls:   rerolls,
+			myItems:   parseIDList(q.Get("items")),
+			myGold:    gold,
+			liveOK:    q.Get("live") != "",
+			augPicked: picked,
+		})
 		enc.Encode(map[string]any{"ok": true})
 
 	default:
@@ -680,32 +599,31 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 }
 
 func recoStateJSON() map[string]any {
-	reco.Lock()
-	defer reco.Unlock()
+	sn := session.Snapshot()
 	out := map[string]any{
-		"phase": reco.phase, "queueId": reco.queueID, "gameMode": reco.gameMode,
-		"mayhem": recoMayhemLocked(), "liveOK": reco.liveOK,
-		"myChamp": reco.myChamp, "ally": briefList(reco.ally), "enemy": briefList(reco.enemy),
-		"inGame": reco.inGame, "lcuErr": reco.lcuErr,
-		"rerolls": reco.rerolls, "rerollOK": reco.rerollOK, "benchOn": reco.benchOn,
+		"phase": sn.Phase, "queueId": sn.QueueID, "gameMode": sn.GameMode,
+		"mayhem": sn.Mayhem, "liveOK": sn.LiveOK,
+		"myChamp": sn.MyChamp, "ally": briefList(sn.Ally), "enemy": briefList(sn.Enemy),
+		"inGame": sn.InGame, "lcuErr": sn.LCUErr,
+		"rerolls": sn.Rerolls, "rerollOK": sn.RerollOK, "benchOn": sn.BenchOn,
 	}
-	if c := champByID(reco.myChamp); c != nil {
-		out["me"] = champBrief(reco.myChamp)
-		out["variant"] = reco.variant[variantKey(c.ID, recoMayhemLocked())]
+	meChamp := champByID(sn.MyChamp)
+	if meChamp != nil {
+		out["me"] = champBrief(sn.MyChamp)
+		out["variant"] = sn.VariantOf(meChamp.ID, sn.Mayhem)
 	}
 	bench := []map[string]any{}
-	meChamp := champByID(reco.myChamp)
 	myTier := 9
 	if meChamp != nil && meChamp.Tier > 0 {
 		myTier = meChamp.Tier
 	}
-	gapTag, _ := benchCompGap(meChamp, reco.ally)
-	for _, b := range reco.bench {
+	gapTag, _ := benchCompGap(meChamp, sn.Ally)
+	for _, b := range sn.Bench {
 		m := champBrief(b.ID)
 		if t, ok := m["tier"].(int); ok && t > 0 && t < myTier {
 			m["better"] = true
 		}
-		if bc := champByID(b.ID); benchCompFit(meChamp, bc, gapTag, reco.ally) {
+		if bc := champByID(b.ID); benchCompFit(meChamp, bc, gapTag, sn.Ally) {
 			m["compFit"] = champFillsGap(bc, gapTag)
 		}
 		m["priority"] = b.Priority
@@ -978,12 +896,11 @@ func buildResponse(c *dbChamp, vid string, ally, enemy []int, live, mayhem bool)
 	boost := comp.boost
 	reasons := comp.reasons
 	if live {
-		reco.Lock()
-		for t, w := range reco.liveBoost {
+		liveBoost, liveReasons := session.LiveBonusCopy()
+		for t, w := range liveBoost {
 			boost[t] += w
 		}
-		reasons = append(reasons, reco.liveReasons...)
-		reco.Unlock()
+		reasons = append(reasons, liveReasons...)
 	}
 
 	item := func(id string) map[string]any {

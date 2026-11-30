@@ -40,9 +40,7 @@ func notePentaOffer(img *image.RGBA, keys [3]int, ox, oy int, hwnd uintptr) {
 		rects[k] = image.Rect(l, t, r, bt)
 		textB[k] = cardTextBottom(img, l, t, r, bt)
 	}
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	pentaOffer.Lock()
 	defer pentaOffer.Unlock()
 	pentaOffer.at, pentaOffer.keys, pentaOffer.rects, pentaOffer.textB = time.Now(), keys, rects, textB
@@ -124,12 +122,8 @@ func pentaOverlayCards() ([]augCard, int, int, string) {
 	if at.IsZero() || time.Since(at) > 2500*time.Millisecond {
 		return nil, 0, 0, ""
 	}
-	reco.Lock()
-	cur, champ, vid, abil := reco.gameID, champByID(reco.myChamp), "", reco.myAbil
-	if champ != nil {
-		vid = reco.variant[variantKey(champ.ID, true)]
-	}
-	reco.Unlock()
+	cur, champID, vid, abil := session.PentaOverlayContext()
+	champ := champByID(champID)
 	if cur != game || champ == nil {
 		return nil, 0, 0, ""
 	}

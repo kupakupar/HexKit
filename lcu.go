@@ -197,24 +197,7 @@ func lcuPost(cli *http.Client, port, token, path string, body []byte) ([]byte, e
 func lcuWatchLoop() {
 	for {
 		err := lcuPollOnce()
-		reco.Lock()
-		if !reco.devHold {
-			if err != nil {
-				reco.lcuErr = err.Error()
-				reco.lcuInGame = false
-				reco.inGame = reco.liveOK
-				// 客户端没连上但游戏在跑(比如只开了游戏/国服权限问题), 局内功能照常
-				if !reco.inGame {
-					reco.phase = ""
-				}
-			} else {
-				reco.lcuErr = ""
-			}
-			if reco.phase != "InProgress" && !reco.inGame {
-				reco.liveBoost, reco.liveReasons, reco.liveDmg, reco.liveThreat = nil, nil, false, nil // 离开对局清掉局内加权
-			}
-		}
-		reco.Unlock()
+		session.SetLCUStatus(err)
 		time.Sleep(2 * time.Second)
 	}
 }
@@ -289,20 +272,13 @@ func lcuPollOnce() error {
 				} `json:"gameData"`
 			}
 			if json.Unmarshal(b, &gs) == nil {
-				reco.Lock()
-				if !reco.devHold {
-					reco.queueID, reco.gameMode = gs.GameData.Queue.ID, gs.GameData.Queue.GameMode
-				}
-				reco.Unlock()
+				session.SetLCUQueue(gs.GameData.Queue.ID, gs.GameData.Queue.GameMode)
 			}
 		}
 	}
 	lastQueuePhase = phase
 
-	reco.Lock()
-	hold := reco.devHold
-	reco.Unlock()
-	if hold {
+	if session.IsDevHold() {
 		return nil
 	}
 
@@ -321,21 +297,11 @@ func lcuPollOnce() error {
 
 	case "InProgress", "GameStart", "Reconnect":
 		// 游戏内: 以客户端为准判定在局内; 阵容优先取 LCU gameflow session(国服也有), liveclientdata 只作补充
-		reco.Lock()
-		reco.phase = "InProgress"
-		reco.lcuInGame = true
-		reco.inGame = true
-		reco.bench, reco.benchOn, reco.rerolls, reco.rerollOK = nil, false, 0, false
-		reco.Unlock()
+		session.SetLCUGameflow(true, "InProgress")
 		lcuGameTeams(cli, port, token)
 
 	default:
-		reco.Lock()
-		reco.phase = phase
-		reco.lcuInGame = false
-		reco.inGame = reco.liveOK
-		reco.bench, reco.benchOn, reco.rerolls, reco.rerollOK = nil, false, 0, false
-		reco.Unlock()
+		session.SetLCUGameflow(false, phase)
 	}
 	return nil
 }
@@ -386,25 +352,7 @@ func applyChampSelect(sess *csSession, fromEvent bool, pollSeq int64) {
 			bench = append(bench, benchChamp{ID: id})
 		}
 	}
-	reco.Lock()
-	defer reco.Unlock()
-	switch {
-	case reco.devHold:
-		return
-	case fromEvent && (reco.phase == "InProgress" || reco.phase == "GameStart" || reco.phase == "Reconnect"):
-		return // 对局开始后迟到的选人事件不回写(判断和写入在同一把锁里)
-	case !fromEvent && csSeq.Load() != pollSeq:
-		return // 轮询期间已经有更新的事件推送
-	}
-	if fromEvent {
-		csSeq.Add(1)
-	}
-	{
-		reco.phase, reco.myChamp, reco.ally, reco.enemy = "ChampSelect", mine, ally, enemy
-		reco.bench, reco.benchOn = bench, sess.BenchEnabled
-		reco.rerolls, reco.rerollOK = sess.RerollsRemaining, sess.AllowRerolling
-		reco.inGame = false
-	}
+	session.ApplyLCUChampSelect(mine, ally, enemy, bench, sess.BenchEnabled, sess.RerollsRemaining, sess.AllowRerolling, fromEvent, pollSeq)
 }
 
 var (
@@ -495,25 +443,7 @@ func lcuGameTeams(cli *http.Client, port, token string) {
 		logf("lcu: 对局 %d 队列 %d(%s) 我=%s(%d) 我方=%v 敌方=%v teamOne=%d teamTwo=%d",
 			gd.GameID, gd.Queue.ID, gd.Queue.GameMode, champDisplay(mine), mine, ally, enemy, len(gd.TeamOne), len(gd.TeamTwo))
 	}
-	reco.Lock()
-	defer reco.Unlock()
-	if reco.devHold {
-		return
-	}
-	if reco.gameID != gd.GameID { // 新对局: 清掉上一局的海克斯和装备/金币
-		reco.augPicked = nil
-		reco.myItems, reco.myItemsOK, reco.myGold = nil, false, 0
-	}
-	reco.gameID = gd.GameID
-	if gd.Queue.ID != 0 {
-		reco.queueID, reco.gameMode = gd.Queue.ID, gd.Queue.GameMode
-	}
-	if mine > 0 {
-		reco.myChamp = mine
-	}
-	if len(ally)+len(enemy) > 0 && (!reco.liveOK || len(reco.ally)+len(reco.enemy) == 0) { // liveclientdata 可用且认出阵容时以它为准
-		reco.ally, reco.enemy = ally, enemy
-	}
+	session.ApplyLCUGameTeams(gd.GameID, gd.Queue.ID, gd.Queue.GameMode, mine, ally, enemy)
 }
 
 // ---------- LCU WSS 事件订阅(自动化模块用) ----------

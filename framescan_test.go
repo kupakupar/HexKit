@@ -30,9 +30,9 @@ func TestFrameScan(t *testing.T) {
 	recoInit()
 	loadAugTemplates()
 	champ, _ := strconv.Atoi(os.Getenv("HEXKIT_FRAMES_CHAMP"))
-	reco.Lock()
-	reco.myChamp, reco.gameMode = champ, "KIWI"
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.myChamp, s.gameMode = champ, "KIWI"
+	})
 	outPath := os.Getenv("HEXKIT_FRAMES_OUT")
 	if outPath == "" {
 		outPath = filepath.Join(dir, "scan.txt")

@@ -43,21 +43,17 @@ func TestItemPlanStyle(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
-		lcuAuto.Lock()
-		lcuAuto.BuildStyle = ""
-		lcuAuto.Unlock()
+		setBuildStyleForTest("")
 	}()
 	plan := func(style string, champ int) *itemPlan {
-		lcuAuto.Lock()
-		lcuAuto.BuildStyle = style
-		lcuAuto.Unlock()
-		reco.Lock()
-		reco.variant = map[int]string{}
-		reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = champ, "KIWI", 0, nil
-		reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, nil, nil, false
-		reco.myItems, reco.myItemsOK, reco.myGold = []int{1001}, true, 500
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		setBuildStyleForTest(style)
+		session.setForTest(func(st *sessionState) {
+			st.variant = map[int]string{}
+			st.myChamp, st.gameMode, st.queueID, st.augPicked = champ, "KIWI", 0, nil
+			st.ally, st.enemy, st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, nil, nil, false
+			st.myItems, st.myItemsOK, st.myGold = []int{1001}, true, 500
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 	defIn3 := func(p *itemPlan) (int, []string) {
@@ -122,21 +118,17 @@ func TestItemPlanStyleFewLeft(t *testing.T) {
 	if curDB() == nil {
 		t.Skip("没有推荐库")
 	}
-	lcuAuto.Lock()
-	lcuAuto.BuildStyle = "safe"
-	lcuAuto.Unlock()
+	setBuildStyleForTest("safe")
 	defer func() {
-		lcuAuto.Lock()
-		lcuAuto.BuildStyle = ""
-		lcuAuto.Unlock()
+		setBuildStyleForTest("")
 	}()
 	for _, items := range [][]int{{3031, 3046, 3094, 6672, 3006}, {3031, 3046, 3094, 6672}, {3031}} {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = 222, "KIWI", 0, nil
-		reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, nil, nil, false
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, 0
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp, st.gameMode, st.queueID, st.augPicked = 222, "KIWI", 0, nil
+			st.ally, st.enemy, st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, nil, nil, false
+			st.myItems, st.myItemsOK, st.myGold = items, true, 0
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		if p := computeItemPlan(); p == nil {
 			t.Fatalf("没有计划: %v", items)
 		}

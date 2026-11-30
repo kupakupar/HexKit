@@ -62,13 +62,13 @@ func TestRelicSynthetic(t *testing.T) {
 		}
 		return img
 	}
-	reco.Lock()
-	reco.gameID, reco.gameMode, reco.mapNumber, reco.inGame = 777, "KIWI", 12, true
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.gameMode, st.mapNumber, st.inGame = 777, "KIWI", 12, true
+	})
 	step := func(gt float64, show, occl [2]bool) {
-		reco.Lock()
-		reco.gameTime, reco.liveAt = gt, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.gameTime, st.liveAt = gt, time.Now()
+		})
 		champ := [2]int{1300 + int(gt*7)%100, 640 + int(gt*5)%100} // 不经过血包(近中间那对在 1465,795 附近)
 		relicObserve(frame(gt, show, occl, champ), false)
 	}
@@ -79,13 +79,12 @@ func TestRelicSynthetic(t *testing.T) {
 	for gt := 105.0; gt <= 118; gt += 0.5 {
 		step(gt, both, none)
 	}
-	relic.Lock()
-	n := len(relic.spots)
-	relic.Unlock()
+	spots := relicSpotsSnapshot()
+	n := len(spots)
 	if n != 4 {
 		t.Fatalf("应学到近中间 2 个并推出远的 2 个, 得到 %d", n)
 	}
-	for _, s := range relic.spots {
+	for _, s := range spots {
 		t.Logf("学到 (%d,%d) r=%d FP=%.0f FA=%.0f", s.X, s.Y, s.R, s.FP, s.FA)
 	}
 	// 第一个被吃; 第二个被英雄图标挡 1 秒
@@ -132,9 +131,9 @@ func TestRelicSynthetic(t *testing.T) {
 		t.Fatalf("两批对得上应存盘: %v", err)
 	}
 	// 新的一局: 存下来的位置直接可用, 开局就显示首次刷新倒计时(近中间 1:25, 远的 2:10)
-	reco.Lock()
-	reco.gameID = 778
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID = 778
+	})
 	inner = false
 	step(20, none, none)
 	l, _, _ := relicLabels()
@@ -180,13 +179,13 @@ func TestRelicGeometryReal(t *testing.T) {
 		}
 		return img
 	}
-	reco.Lock()
-	reco.gameID, reco.gameMode, reco.mapNumber, reco.inGame = 9001, "KIWI", 12, true
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.gameMode, st.mapNumber, st.inGame = 9001, "KIWI", 12, true
+	})
 	step := func(gt float64, show bool) {
-		reco.Lock()
-		reco.gameTime, reco.liveAt = gt, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.gameTime, st.liveAt = gt, time.Now()
+		})
 		relicObserve(frame(show), false)
 	}
 	for gt := 95.0; gt <= 118; gt += 0.5 { // 1:45 那批一直被挡(看不到) → 学不到
@@ -198,10 +197,9 @@ func TestRelicGeometryReal(t *testing.T) {
 	for gt := 150.0; gt <= 163; gt += 0.5 { // 2:30 后看到的是远的那对
 		step(gt, true)
 	}
-	relic.Lock()
-	defer relic.Unlock()
+	spots := relicSpotsSnapshot()
 	n105, n150 := 0, 0
-	for _, s := range relic.spots {
+	for _, s := range spots {
 		switch s.Spawn {
 		case 105:
 			n105++

@@ -22,7 +22,7 @@ func TestAugThink(t *testing.T) {
 	if len(kb.Augments) == 0 || len(kb.Champions) == 0 {
 		t.Skip("没有知识库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(s *sessionState) { s.variant = map[int]string{} })
 	type scene struct {
 		name         string
 		me           int
@@ -39,10 +39,10 @@ func TestAugThink(t *testing.T) {
 			offer: []string{"灵巧", "尤里卡", "回归基本功"}, wantNotBest: "灵巧"},
 		{name: "对面阵容未知", me: 222, offer: []string{"双生火焰", "尤里卡", "泰坦的坚决"}},
 	} {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.augPicked = sc.me, "KIWI", nil
-		reco.ally, reco.enemy = sc.ally, sc.enemy
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.myChamp, s.gameMode, s.augPicked = sc.me, "KIWI", nil
+			s.ally, s.enemy = sc.ally, sc.enemy
+		})
 		var cs []augChoice
 		for _, n := range sc.offer {
 			cs = append(cs, augChoiceOf(augIDByName(t, n), sc.me))
@@ -83,13 +83,13 @@ func TestAugThinkSweep(t *testing.T) {
 	if len(kb.Augments) == 0 || db == nil {
 		t.Skip("没有知识库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(s *sessionState) { s.variant = map[int]string{} })
 	comps := [][]int{{32, 54, 89, 16, 412}, {1, 99, 103, 134, 61}, {222, 22, 51, 21, 81}} // 坦克多 / 法师多 / 射手多
 	total, agree, override, conflict, excl := 0, 0, 0, 0, 0
 	for _, c := range db.Champions {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.augPicked = c.ID, "KIWI", nil
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.myChamp, s.gameMode, s.augPicked = c.ID, "KIWI", nil
+		})
 		for k, rar := range []string{"prismatic", "gold", "silver"} {
 			var ids []string
 			for id := range c.AWR {

@@ -429,9 +429,7 @@ const tabPendKeep = 10 * time.Second // 两次读数最多隔多久还算「连�
 
 // tabObserve 自动扫描每一帧顺便看一眼: 计分板开着就读自己的海克斯格(三选一开着时不看)
 func tabObserve(img *image.RGBA) {
-	reco.Lock()
-	game, champ := reco.gameID, reco.myChamp
-	reco.Unlock()
+	game, champ := session.GameAndChamp()
 	if champ <= 0 || img == nil {
 		return
 	}
@@ -529,41 +527,12 @@ func tabObserve(img *image.RGBA) {
 	tabMergePicks(game, picks, filled, names)
 }
 
-// tabMergePicks 按格子把已选写进 reco.augPicked(格子顺序 = 选取顺序):
+// tabMergePicks 按格子把已选写进会话已选列表(格子顺序 = 选取顺序):
 // 前 filled 格有东西; 计分板确认过的格用确认的卡, 没确认的格用点击记录里同一位置的卡(没被别的格用掉时), 都没有就空着。
 // 计分板说只有 filled 个, 点击记录里多出来的丢掉(点击记错/没选成)。
 func tabMergePicks(game int64, picks [sbSlots]string, filled int, names []string) {
-	used := map[string]bool{}
-	for k := 0; k < filled; k++ {
-		if picks[k] != "" {
-			used[picks[k]] = true
-		}
-	}
-	reco.Lock()
-	if reco.gameID != game { // 换局了: 不把上一局的卡写进新局
-		reco.Unlock()
-		return
-	}
-	old := append([]string(nil), reco.augPicked...)
-	var merged []string
-	for k := 0; k < filled; k++ {
-		switch {
-		case picks[k] != "":
-			merged = append(merged, picks[k])
-		case k < len(old) && !used[old[k]]:
-			merged = append(merged, old[k])
-			used[old[k]] = true
-		}
-	}
-	same := len(old) == len(merged)
-	for i := 0; same && i < len(old); i++ {
-		same = old[i] == merged[i]
-	}
-	if !same {
-		reco.augPicked = merged
-	}
-	reco.Unlock()
-	if !same {
+	merged, changed := session.MergeTabPicked(game, picks, filled)
+	if changed {
 		var ns []string
 		for _, id := range merged {
 			ns = append(ns, augName(id))

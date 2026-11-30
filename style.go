@@ -99,9 +99,7 @@ func styleMarkDirty() {
 }
 
 func styleBusy() bool {
-	reco.Lock()
-	defer reco.Unlock()
-	return reco.inGame || reco.phase == "ChampSelect" || reco.phase == "InProgress"
+	return session.IsBusyInStyle()
 }
 
 // styleRefresh 最近 30 场里没记过的海克斯大乱斗, 逐场读详情(同局 10 人的阵亡和职业)

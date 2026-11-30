@@ -79,6 +79,23 @@ func lcuAutoGet() lcuAutoFlags {
 	return lcuAuto.lcuAutoFlags
 }
 
+// lcuAutoUpdate 原子更新自动化配置并在锁外持久化落盘。
+func lcuAutoUpdate(fn func(*lcuAutoFlags)) lcuAutoFlags {
+	lcuAuto.Lock()
+	fn(&lcuAuto.lcuAutoFlags)
+	cp := lcuAuto.lcuAutoFlags
+	lcuAuto.Unlock()
+	lcuAutoSave()
+	return cp
+}
+
+// setBuildStyleForTest 仅用于单元测试切换内存中的出装风格，不触发写盘。
+func setBuildStyleForTest(style string) {
+	lcuAuto.Lock()
+	lcuAuto.BuildStyle = style
+	lcuAuto.Unlock()
+}
+
 var lcuAutoSaveMu sync.Mutex
 
 func lcuAutoSave() {
@@ -647,19 +664,17 @@ func featAuto(w http.ResponseWriter, r *http.Request) {
 		featJSON(w, 200, lcuAutoGet())
 	case http.MethodPost:
 		q := r.URL.Query()
-		lcuAuto.Lock()
-		set := func(key string, p *bool) {
-			if v := q.Get(key); v != "" {
-				*p = v == "1" || v == "true" || v == "on"
+		f := lcuAutoUpdate(func(a *lcuAutoFlags) {
+			set := func(key string, p *bool) {
+				if v := q.Get(key); v != "" {
+					*p = v == "1" || v == "true" || v == "on"
+				}
 			}
-		}
-		set("accept", &lcuAuto.Accept)
-		set("reroll", &lcuAuto.Reroll)
-		set("autoOpen", &lcuAuto.AutoOpen)
-		set("noOverlay", &lcuAuto.NoOverlay)
-		lcuAuto.Unlock()
-		lcuAutoSave()
-		f := lcuAutoGet()
+			set("accept", &a.Accept)
+			set("reroll", &a.Reroll)
+			set("autoOpen", &a.AutoOpen)
+			set("noOverlay", &a.NoOverlay)
+		})
 		featJSON(w, 200, map[string]any{"ok": true, "accept": f.Accept, "reroll": f.Reroll, "autoOpen": f.AutoOpen, "noOverlay": f.NoOverlay})
 	default:
 		featJSON(w, 405, map[string]any{"error": "GET/POST only"})

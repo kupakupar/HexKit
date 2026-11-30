@@ -86,12 +86,7 @@ func actionBenchSwap(id int) (string, error) {
 	if old > 0 && old != id {
 		nb = append(nb, benchChamp{ID: old})
 	}
-	reco.Lock()
-	if reco.phase == "ChampSelect" && !reco.devHold {
-		reco.myChamp, reco.bench = id, nb
-		csSeq.Add(1) // 在途的轮询结果作废
-	}
-	reco.Unlock()
+	session.ApplyBenchSwap(id, nb)
 	return "已换成 " + champDisplay(id), nil
 }
 
@@ -100,12 +95,8 @@ func champVariant(champID int, vid string) (*dbChamp, *dbVariant, error) {
 	if c == nil {
 		return nil, nil, fmt.Errorf("没找到英雄")
 	}
-	reco.Lock()
-	mayhem := recoMayhemLocked()
-	if vid == "" {
-		vid = reco.variant[variantKey(c.ID, mayhem)]
-	}
-	reco.Unlock()
+	var mayhem bool
+	vid, mayhem = session.VariantAndMayhem(c.ID, vid)
 	v := c.pickVariant(vid, mayhem)
 	if v == nil {
 		return nil, nil, fmt.Errorf("这个英雄没有出装数据")

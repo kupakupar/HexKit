@@ -14,7 +14,9 @@ func TestItemPlanFollowsBuild(t *testing.T) {
 	if db == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+	})
 	id := func(name string) int {
 		for k, it := range db.Items {
 			if it.Name == name && it.Final && it.Canon == "" && len(k) == 4 {
@@ -26,12 +28,12 @@ func TestItemPlanFollowsBuild(t *testing.T) {
 		return 0
 	}
 	plan := func(champ int, items []int) *itemPlan {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = champ, "KIWI", 0, nil
-		reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons = nil, nil, nil, nil
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, 0
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp, st.gameMode, st.queueID, st.augPicked = champ, "KIWI", 0, nil
+			st.ally, st.enemy, st.liveBoost, st.liveReasons = nil, nil, nil, nil
+			st.myItems, st.myItemsOK, st.myGold = items, true, 0
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 	todo := func(p *itemPlan, n int) []string {
@@ -107,7 +109,9 @@ func TestItemPlanFollowsBuildSweep(t *testing.T) {
 	if db == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+	})
 	changed, total := 0, 0
 	for _, c := range db.Champions {
 		for _, v := range c.Variants {
@@ -119,12 +123,12 @@ func TestItemPlanFollowsBuildSweep(t *testing.T) {
 				if err != nil {
 					continue
 				}
-				reco.Lock()
-				reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = c.ID, "KIWI", 0, nil
-				reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons = nil, nil, nil, nil
-				reco.myItems, reco.myItemsOK, reco.myGold = []int{n, 1036}, true, 1000
-				reco.liveOK, reco.liveAt = true, time.Now()
-				reco.Unlock()
+				session.setForTest(func(st *sessionState) {
+					st.myChamp, st.gameMode, st.queueID, st.augPicked = c.ID, "KIWI", 0, nil
+					st.ally, st.enemy, st.liveBoost, st.liveReasons = nil, nil, nil, nil
+					st.myItems, st.myItemsOK, st.myGold = []int{n, 1036}, true, 1000
+					st.liveOK, st.liveAt = true, time.Now()
+				})
 				p := computeItemPlan()
 				if p == nil {
 					continue
@@ -159,16 +163,16 @@ func TestItemPlanFollowsBuildEdges(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	plan := func(champ int, items []int, picked []string, vid string) *itemPlan {
-		reco.Lock()
-		reco.variant = map[int]string{}
-		if vid != "" {
-			reco.variant[variantKey(champ, true)] = vid
-		}
-		reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = champ, "KIWI", 0, picked
-		reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons = nil, nil, nil, nil
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, 0
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.variant = map[int]string{}
+			if vid != "" {
+				st.variant[variantKey(champ, true)] = vid
+			}
+			st.myChamp, st.gameMode, st.queueID, st.augPicked = champ, "KIWI", 0, picked
+			st.ally, st.enemy, st.liveBoost, st.liveReasons = nil, nil, nil, nil
+			st.myItems, st.myItemsOK, st.myGold = items, true, 0
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 	names := func(p *itemPlan) []string {
@@ -204,9 +208,9 @@ func TestItemPlanFollowsBuildEdges(t *testing.T) {
 	if strings.Contains(p.Dir, "胫甲") || strings.Contains(p.Dir, "之靴") {
 		t.Errorf("已有鞋, 说明里不该提鞋: %q", p.Dir)
 	}
-	reco.Lock()
-	reco.variant, reco.augPicked = map[int]string{}, nil
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.variant, st.augPicked = map[int]string{}, nil
+	})
 }
 
 // 钱不够下一件时, 提示现在能先买的配件(价值最大的、付得起的)
@@ -215,13 +219,13 @@ func TestItemPlanBuyNow(t *testing.T) {
 	if curDB() == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.Lock()
-	reco.variant = map[int]string{}
-	reco.myChamp, reco.gameMode, reco.queueID, reco.augPicked = 240, "KIWI", 0, nil
-	reco.ally, reco.enemy, reco.liveBoost, reco.liveReasons = nil, nil, nil, nil
-	reco.myItems, reco.myItemsOK, reco.myGold = []int{3047}, true, 1400
-	reco.liveOK, reco.liveAt = true, time.Now()
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+		st.myChamp, st.gameMode, st.queueID, st.augPicked = 240, "KIWI", 0, nil
+		st.ally, st.enemy, st.liveBoost, st.liveReasons = nil, nil, nil, nil
+		st.myItems, st.myItemsOK, st.myGold = []int{3047}, true, 1400
+		st.liveOK, st.liveAt = true, time.Now()
+	})
 	p := computeItemPlan()
 	for _, r := range p.Rows {
 		if r.State == "next" {

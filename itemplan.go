@@ -106,37 +106,35 @@ func computeItemPlan() *itemPlan {
 	if db == nil {
 		return nil
 	}
-	reco.Lock()
-	champ := champByID(reco.myChamp)
-	mayhem := recoMayhemLocked()
+	sn := session.Snapshot()
+	champ := champByID(sn.MyChamp)
+	mayhem := sn.Mayhem
 	vid := ""
 	if champ != nil {
-		vid = reco.variant[variantKey(champ.ID, mayhem)]
+		vid = sn.VariantOf(champ.ID, mayhem)
 	}
-	raw := append([]int(nil), reco.myItems...)
-	gold := reco.myGold
-	fresh := reco.liveOK && time.Since(reco.liveAt) < 6*time.Second
-	live := fresh && reco.myItemsOK
-	seenMe := reco.myItemsOK // 认出过自己(断线时沿用上次的装备)
-	ally, enemy := append([]int(nil), reco.ally...), append([]int(nil), reco.enemy...)
-	liveBoost := map[string]float64{}
-	for k, v := range reco.liveBoost {
-		liveBoost[k] = v
+	raw := sn.MyItems
+	gold := sn.MyGold
+	fresh := sn.LiveOK && time.Since(sn.LiveAt) < 6*time.Second
+	live := fresh && sn.MyItemsOK
+	seenMe := sn.MyItemsOK // 认出过自己(断线时沿用上次的装备)
+	ally, enemy := sn.Ally, sn.Enemy
+	liveBoost := sn.LiveBoost
+	if liveBoost == nil {
+		liveBoost = map[string]float64{}
 	}
-	liveReasons := append([]recoReason(nil), reco.liveReasons...)
-	liveDmg := reco.liveDmg // 和 liveBoost 一起设、一起清
-	myDeaths, avgDeaths, gameTime := reco.myDeaths, reco.avgDeaths, reco.gameTime
+	liveReasons := sn.LiveReasons
+	liveDmg := sn.LiveDmg // 和 liveBoost 一起设、一起清
+	myDeaths, avgDeaths, gameTime := sn.MyDeaths, sn.AvgDeaths, sn.GameTime
 	var threat *liveThreat
-	if reco.liveThreat != nil && fresh {
-		t := *reco.liveThreat
-		threat = &t
+	if sn.LiveThreat != nil && fresh {
+		threat = sn.LiveThreat
 	}
-	picked := append([]string(nil), reco.augPicked...)
-	level, abil := reco.myLevel, reco.myAbil
+	picked := sn.AugPicked
+	level, abil := sn.MyLevel, sn.MyAbil
 	if !fresh {
 		level, abil = 0, [4]string{}
 	}
-	reco.Unlock()
 	if champ == nil {
 		return nil
 	}

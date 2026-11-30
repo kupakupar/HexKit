@@ -11,29 +11,29 @@ func TestItemPlanExclusiveRules(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
-		reco.Lock()
-		reco.liveThreat = nil
-		reco.augPicked = nil
-		reco.ally, reco.enemy = nil, nil
-		reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, false
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.liveThreat = nil
+			st.augPicked = nil
+			st.ally, st.enemy = nil, nil
+			st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, false
+		})
 	}()
 
 	setup := func(champ int, owned, enemy, picked []int, th *liveThreat) *itemPlan {
-		reco.Lock()
-		reco.variant = map[int]string{}
-		reco.myChamp, reco.gameMode, reco.queueID = champ, "KIWI", 3270
-		reco.myItems, reco.myItemsOK, reco.myGold = owned, true, 0
-		reco.ally = []int{222, 99, 61, 89}
-		reco.enemy = enemy
-		reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, false
-		reco.liveThreat = th
-		reco.augPicked = nil
-		for _, p := range picked {
-			reco.augPicked = append(reco.augPicked, itoa(p))
-		}
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.variant = map[int]string{}
+			st.myChamp, st.gameMode, st.queueID = champ, "KIWI", 3270
+			st.myItems, st.myItemsOK, st.myGold = owned, true, 0
+			st.ally = []int{222, 99, 61, 89}
+			st.enemy = enemy
+			st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, false
+			st.liveThreat = th
+			st.augPicked = nil
+			for _, p := range picked {
+				st.augPicked = append(st.augPicked, itoa(p))
+			}
+			st.liveOK, st.liveAt = true, time.Now()
+		})
 		return computeItemPlan()
 	}
 
@@ -121,12 +121,12 @@ func TestItemPlanNoExclusiveConflict(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
-		reco.Lock()
-		reco.liveThreat = nil
-		reco.augPicked = nil
-		reco.ally, reco.enemy = nil, nil
-		reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, false
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.liveThreat = nil
+			st.augPicked = nil
+			st.ally, st.enemy = nil, nil
+			st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, false
+		})
 	}()
 	enemies := [][]int{
 		{32, 54, 89, 16, 412},  // 多坦多回复
@@ -137,19 +137,19 @@ func TestItemPlanNoExclusiveConflict(t *testing.T) {
 	groups := activeExclGroups(nil, nil)
 	for _, c := range db.Champions {
 		for k, en := range enemies {
-			reco.Lock()
-			reco.variant = map[int]string{}
-			reco.myChamp, reco.gameMode, reco.queueID = c.ID, "KIWI", 3270
-			reco.myItems, reco.myItemsOK, reco.myGold = nil, true, 0
-			reco.ally, reco.enemy = []int{222, 99, 61, 89}, en
-			reco.augPicked = nil
-			reco.liveBoost, reco.liveReasons, reco.liveDmg = nil, nil, false
-			reco.liveThreat = nil
-			if k == 1 {
-				reco.liveThreat = th
-			}
-			reco.liveOK, reco.liveAt = true, time.Now()
-			reco.Unlock()
+			session.setForTest(func(st *sessionState) {
+				st.variant = map[int]string{}
+				st.myChamp, st.gameMode, st.queueID = c.ID, "KIWI", 3270
+				st.myItems, st.myItemsOK, st.myGold = nil, true, 0
+				st.ally, st.enemy = []int{222, 99, 61, 89}, en
+				st.augPicked = nil
+				st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, false
+				st.liveThreat = nil
+				if k == 1 {
+					st.liveThreat = th
+				}
+				st.liveOK, st.liveAt = true, time.Now()
+			})
 			p := computeItemPlan()
 			if p == nil {
 				continue

@@ -218,11 +218,7 @@ func liveWatchLoop() {
 	var failSince time.Time
 	failLogged := false
 	for {
-		reco.Lock()
-		hold := reco.devHold
-		lcuIn := reco.lcuInGame
-		liveOK := reco.liveOK
-		reco.Unlock()
+		hold, lcuIn, liveOK, last := session.LivePollPrecheck()
 		if liveOK { // 局内每秒一次(实时出装要跟上金币/装备变化)
 			time.Sleep(time.Second)
 		} else {
@@ -235,13 +231,7 @@ func liveWatchLoop() {
 		if err != nil {
 			miss++
 			if miss == 2 { // 连续两次不可达 = 离开对局(若客户端仍显示对局中, 局内判定由 LCU 保持)
-				reco.Lock()
-				if !reco.devHold { // 睡眠期间可能刚注入了开发状态
-					reco.liveOK = false
-					reco.inGame = reco.lcuInGame
-					reco.liveBoost, reco.liveReasons, reco.liveDmg, reco.liveThreat = nil, nil, false, nil
-				}
-				reco.Unlock()
+				session.ClearLive()
 				okLogged, itemsLogged = false, ""
 			}
 			// 诊断: 客户端说在对局中, 但 2999 一直不通 → 记一次日志
@@ -260,9 +250,6 @@ func liveWatchLoop() {
 		}
 		miss = 0
 		failSince, failLogged = time.Time{}, false
-		reco.Lock()
-		last := reco.myChamp
-		reco.Unlock()
 		team, mine := myTeamOf(g, last)
 		if !okLogged {
 			okLogged = true
@@ -330,33 +317,37 @@ func liveWatchLoop() {
 		}
 		st := g.ActivePlayer.ChampionStats
 		boost, reasons, dmgDone, threat := analyzeLive(champByID(mine), allies, enemies, st.MaxHealth, st.Armor, st.MagicResist)
-		reco.Lock()
-		if !reco.devHold {
-			reco.liveOK = true
-			reco.inGame = true
-			reco.phase = "InProgress"
-			if reco.gameMode == "" || reco.queueID == 0 { // LCU 给的队列/模式更可靠, 只在没有时用局内的
-				reco.gameMode = g.GameData.GameMode
-			}
-			if team != "" && len(ally)+len(enemy) > 0 { // 认不出自己/英雄时不乱写阵容(保留 LCU 给的)
-				if mine > 0 {
-					reco.myChamp = mine
-				}
-				reco.ally, reco.enemy = ally, enemy
-			}
-			reco.liveBoost, reco.liveReasons, reco.liveDmg, reco.liveThreat = boost, reasons, dmgDone, threat
-			reco.myDeaths = myDeaths
-			if len(g.AllPlayers) > 0 {
-				reco.avgDeaths = float64(sumDeaths) / float64(len(g.AllPlayers))
-			}
-			reco.myItems, reco.myItemsOK, reco.myDead = myItems, meFound, myDead
-			reco.myGold, reco.myLevel = g.ActivePlayer.CurrentGold, g.ActivePlayer.Level
-			for k, key := range []string{"Q", "W", "E", "R"} {
-				reco.myAbil[k] = strings.TrimSpace(g.ActivePlayer.Abilities[key].DisplayName)
-			}
-			reco.gameTime, reco.liveAt, reco.mapNumber = g.GameData.GameTime, time.Now(), g.GameData.MapNumber
+		var abil [4]string
+		for k, key := range []string{"Q", "W", "E", "R"} {
+			abil[k] = strings.TrimSpace(g.ActivePlayer.Abilities[key].DisplayName)
 		}
-		reco.Unlock()
+		var avgDeaths float64
+		hasAvg := len(g.AllPlayers) > 0
+		if hasAvg {
+			avgDeaths = float64(sumDeaths) / float64(len(g.AllPlayers))
+		}
+		session.ApplyLive(liveSessionUpdate{
+			gameMode:    g.GameData.GameMode,
+			teamOK:      team != "",
+			mine:        mine,
+			ally:        ally,
+			enemy:       enemy,
+			boost:       boost,
+			reasons:     reasons,
+			dmgDone:     dmgDone,
+			threat:      threat,
+			myDeaths:    myDeaths,
+			avgDeaths:   avgDeaths,
+			hasAvgDeath: hasAvg,
+			myItems:     myItems,
+			myItemsOK:   meFound,
+			myDead:      myDead,
+			myGold:      g.ActivePlayer.CurrentGold,
+			myLevel:     g.ActivePlayer.Level,
+			myAbil:      abil,
+			gameTime:    g.GameData.GameTime,
+			mapNumber:   g.GameData.MapNumber,
+		})
 	}
 }
 

@@ -35,9 +35,7 @@ var augScreens struct {
 
 // noteScreen 记下这一屏的卡, 返回这是第几屏(1 起; 0 = 不确定)
 func noteScreen(ids []string) int {
-	reco.Lock()
-	game, gt, lvl := reco.gameID, reco.gameTime, reco.myLevel
-	reco.Unlock()
+	game, gt, lvl := session.RoundContext()
 	augScreens.Lock()
 	defer augScreens.Unlock()
 	if augScreens.game != game || augScreens.seen == nil {
@@ -135,9 +133,7 @@ func seenAugs() map[string]bool {
 
 // screenCards 本局每一屏见过的卡(按屏的顺序)、第几屏是否数得准、见过的全部卡(计分板认已选用)
 func screenCards() (screens [][]string, reliable bool, seen []string) {
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	augScreens.Lock()
 	defer augScreens.Unlock()
 	if augScreens.game != game {

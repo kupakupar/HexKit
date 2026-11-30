@@ -83,16 +83,13 @@ type panelSnap struct {
 }
 
 func takePanelSnap() panelSnap {
-	reco.Lock()
-	defer reco.Unlock()
-	s := panelSnap{phase: reco.phase, inGame: reco.inGame, lcuErr: reco.lcuErr, connected: reco.lcuErr == "",
-		ally:  append([]int(nil), reco.ally...),
-		bench: append([]benchChamp(nil), reco.bench...), benchOn: reco.benchOn, rerolls: reco.rerolls,
-		rerollOK: reco.rerollOK, queue: reco.queueID,
-		mayhem: recoMayhemLocked()}
-	s.me = champByID(reco.myChamp)
+	sn := session.Snapshot()
+	s := panelSnap{phase: sn.Phase, inGame: sn.InGame, lcuErr: sn.LCUErr, connected: sn.LCUErr == "",
+		ally: sn.Ally, bench: sn.Bench, benchOn: sn.BenchOn, rerolls: sn.Rerolls,
+		rerollOK: sn.RerollOK, queue: sn.QueueID, mayhem: sn.Mayhem}
+	s.me = champByID(sn.MyChamp)
 	if s.me != nil {
-		s.variant = reco.variant[variantKey(s.me.ID, s.mayhem)]
+		s.variant = sn.VariantOf(s.me.ID, s.mayhem)
 	}
 	return s
 }
@@ -516,16 +513,13 @@ func drawPanel(s panelSnap, sc float64, msg string, msgErr bool, tip string) (*c
 					cv.strokeRound(float64(x)+0.5, float64(y)+0.5, float64(x+w)-0.5, float64(y+h)-0.5, 0, 1, bd)
 					cv.text(x+px(7), y+px(4), label, px(11), true, fg)
 					vid := vv.ID
-					key := variantKey(c.ID, s.mayhem)
+					champID, mayhem := c.ID, s.mayhem
 					tip := fmt.Sprintf("极地大乱斗统计 · 选取 %.0f%% · 胜率 %.1f%%", vv.PR*100, vv.WR*100)
 					if vv.Mode == "mayhem" {
 						tip = fmt.Sprintf("海克斯大乱斗实战统计(OP.GG%s) · 约 %d 局", carriedPatch(vv), vv.Games)
 					}
 					hits = append(hits, panelHit{x, y, x + w, y + h, tip, func() {
-						reco.Lock()
-						reco.variant[key] = vid
-						recoSaveVariants()
-						reco.Unlock()
+						session.SelectVariant(champID, mayhem, vid)
 						panel.sig = ""
 					}, false})
 					x += w + px(6)

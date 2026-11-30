@@ -57,9 +57,7 @@ var headliner struct {
 
 // headlinerNow 本局的乐队 id(没认出 = "")
 func headlinerNow() string {
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	headliner.Lock()
 	defer headliner.Unlock()
 	if headliner.game != game {
@@ -100,9 +98,7 @@ func matchHeadliner(text string) string {
 
 // headlinerObserve 自动扫描每一帧顺便看(三选一开着也看: 出生时第一屏三选一和公告同时出现): 开局 150 秒内认乐队
 func headlinerObserve(img *image.RGBA) {
-	reco.Lock()
-	game, mode, inGame := reco.gameID, reco.gameMode, reco.inGame
-	reco.Unlock()
+	game, mode, inGame := session.HeadlinerContext()
 	if img == nil || mode != "KIWI" || !inGame || game == 0 {
 		return
 	}

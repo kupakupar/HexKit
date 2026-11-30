@@ -63,9 +63,9 @@ func TestHeadlinerOCR(t *testing.T) {
 	}
 	draw("命令行", 792, 272, 44)
 	draw("【被黑入的刷新】会改良你的强化符文！", 792, 335, 30)
-	reco.Lock()
-	reco.gameID, reco.gameMode, reco.gameTime, reco.liveAt, reco.inGame = 31337, "KIWI", 5, time.Now(), true
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameMode, s.gameTime, s.liveAt, s.inGame = 31337, "KIWI", 5, time.Now(), true
+	})
 	headlinerObserve(img)
 	for i := 0; i < 50 && headlinerNow() == ""; i++ {
 		time.Sleep(100 * time.Millisecond)

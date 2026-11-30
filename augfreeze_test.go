@@ -29,15 +29,12 @@ func TestAugOverlayFrozen(t *testing.T) {
 	*flagDev = true
 	defer func() { *flagDev = false }()
 	set := func(gold float64, enemy []int, items []int) {
-		reco.Lock()
-		reco.gameID, reco.myChamp, reco.gameMode, reco.augPicked = 9191, 240, "KIWI", nil
-		reco.myGold, reco.enemy, reco.myItems, reco.myItemsOK = gold, enemy, items, true
-		reco.liveOK, reco.liveAt, reco.gameTime, reco.myLevel = true, time.Now(), 20, 3
-		reco.Unlock()
-		augState.Lock()
-		augState.Active, augState.Source, augState.Choices, augState.At = true, "test", append([]augChoice(nil), cs...), time.Now()
-		augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.hwnd, augState.champ = 0, 0, 2560, 1440, 0, 240
-		augState.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.gameID, s.myChamp, s.gameMode, s.augPicked = 9191, 240, "KIWI", nil
+			s.myGold, s.enemy, s.myItems, s.myItemsOK = gold, enemy, items, true
+			s.liveOK, s.liveAt, s.gameTime, s.myLevel = true, time.Now(), 20, 3
+		})
+		augTestSetOffer(cs, 2560, 1440, 240)
 	}
 	set(1400, []int{1, 2, 3, 4, 5}, nil)
 	_, _, _, _, sig1 := augOverlayCards()
@@ -53,7 +50,7 @@ func TestAugOverlayFrozen(t *testing.T) {
 	set(2600, []int{6, 7, 8, 9, 10}, nil)
 	_, _, _, _, sig3 := augOverlayCards()
 	t.Logf("刷新状态变了之后标注有变化: %v", sig3 != sig2)
-	reco.Lock()
-	reco.enemy, reco.ally, reco.myItems = nil, nil, nil
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.enemy, s.ally, s.myItems = nil, nil, nil
+	})
 }

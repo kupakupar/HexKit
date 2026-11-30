@@ -321,3 +321,77 @@ func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
 		}
 	}
 }
+
+func TestArchStateOwnership(t *testing.T) {
+	root := moduleRoot(t)
+	files := walkGoFiles(t, root, false)
+	fset := token.NewFileSet()
+	owners := map[string]string{
+		"lcuAuto":  "lcufeat.go",
+		"relic":    "relic.go",
+		"augState": "augrec.go",
+	}
+	for _, fp := range files {
+		rel, _ := filepath.Rel(root, fp)
+		relSlash := filepath.ToSlash(rel)
+		if strings.Contains(relSlash, "/") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, fp, nil, 0)
+		if err != nil {
+			t.Fatalf("解析 %s 失败: %v", relSlash, err)
+		}
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs, ok := spec.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for _, id := range vs.Names {
+					if id.Name == "reco" {
+						pos := fset.Position(id.Pos())
+						t.Errorf("%s:%d 禁止声明已移除的包级状态变量 reco", relSlash, pos.Line)
+					}
+				}
+			}
+		}
+		skip := map[*ast.Ident]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.SelectorExpr:
+				skip[x.Sel] = true
+				if relSlash != "session.go" {
+					if recv, ok := x.X.(*ast.Ident); ok && recv.Name == "session" && recv.Obj == nil && !ast.IsExported(x.Sel.Name) {
+						pos := fset.Position(x.Pos())
+						t.Errorf("%s:%d 禁止跨文件访问 session.%s（仅允许调用 session 导出方法）", relSlash, pos.Line, x.Sel.Name)
+					}
+				}
+			case *ast.KeyValueExpr:
+				if k, ok := x.Key.(*ast.Ident); ok {
+					skip[k] = true
+				}
+			case *ast.Field:
+				for _, name := range x.Names {
+					skip[name] = true
+				}
+			case *ast.Ident:
+				if skip[x] {
+					return true
+				}
+				if x.Name == "reco" && x.Obj == nil {
+					pos := fset.Position(x.Pos())
+					t.Errorf("%s:%d 禁止引用已淘汰全局状态 reco", relSlash, pos.Line)
+				}
+				if owner, bounded := owners[x.Name]; bounded && relSlash != owner && x.Obj == nil {
+					pos := fset.Position(x.Pos())
+					t.Errorf("%s:%d 状态变量 %s 归属 %s，禁止跨文件直接访问", relSlash, pos.Line, x.Name, owner)
+				}
+			}
+			return true
+		})
+	}
+}

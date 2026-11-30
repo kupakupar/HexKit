@@ -13,14 +13,16 @@ func TestItemPlanAug(t *testing.T) {
 	if db == nil {
 		t.Skip("没有推荐库")
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+	})
 	plan := func(champ int, picked ...string) *itemPlan {
-		reco.Lock()
-		reco.myChamp, reco.gameMode, reco.queueID = champ, "KIWI", 0
-		reco.myItems, reco.myItemsOK, reco.myGold = nil, true, 3000
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.augPicked = picked
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp, st.gameMode, st.queueID = champ, "KIWI", 0
+			st.myItems, st.myItemsOK, st.myGold = nil, true, 3000
+			st.liveOK, st.liveAt = true, time.Now()
+			st.augPicked = picked
+		})
 		p := computeItemPlan()
 		if p == nil {
 			t.Fatalf("英雄 %d 没有出装计划", champ)
@@ -33,9 +35,9 @@ func TestItemPlanAug(t *testing.T) {
 		return p
 	}
 	defer func() {
-		reco.Lock()
-		reco.augPicked = nil
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.augPicked = nil
+		})
 	}()
 	base := plan(245)
 	// 艾克 + 升级：中娅 → 中娅沙漏排第一, 理由写海克斯
@@ -71,19 +73,23 @@ func TestItemPlanAug(t *testing.T) {
 		t.Errorf("卡莎拿物理转魔法应换法强流派: %s %q", p.Src, p.Adjust)
 	}
 	// 手动选过流派: 不覆盖, 只提示
-	reco.variant[variantKey(145, true)] = "mayhem"
+	session.setForTest(func(st *sessionState) {
+		st.variant[variantKey(145, true)] = "mayhem"
+	})
 	if p := plan(145, "1205"); p.Src != "海克斯实战统计" || !strings.Contains(strings.Join(p.Adjust, ""), "可在面板换") {
 		t.Errorf("手动选过流派不该被覆盖: %s %q", p.Src, p.Adjust)
 	}
-	reco.variant = map[int]string{}
+	session.setForTest(func(st *sessionState) {
+		st.variant = map[int]string{}
+	})
 	// 任选其一已满足(身上有日炎圣盾) → 不再提璀璨回响; 任务已完成(身上有虚空献祭) → 不再提前置
 	withItems := func(champ int, items []int, picked ...string) *itemPlan {
-		reco.Lock()
-		reco.myChamp, reco.gameMode = champ, "KIWI"
-		reco.myItems, reco.myItemsOK, reco.myGold = items, true, 3000
-		reco.liveOK, reco.liveAt = true, time.Now()
-		reco.augPicked = picked
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp, st.gameMode = champ, "KIWI"
+			st.myItems, st.myItemsOK, st.myGold = items, true, 3000
+			st.liveOK, st.liveAt = true, time.Now()
+			st.augPicked = picked
+		})
 		return computeItemPlan()
 	}
 	if p := withItems(245, []int{3068}, "1319"); len(p.Adjust) != 0 {

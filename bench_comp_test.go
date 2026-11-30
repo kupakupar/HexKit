@@ -10,9 +10,9 @@ func TestBenchCompFit(t *testing.T) {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
-		reco.Lock()
-		reco.phase, reco.myChamp, reco.ally, reco.bench, reco.benchOn = "", 0, nil, nil, false
-		reco.Unlock()
+		session.setForTest(func(s *sessionState) {
+			s.phase, s.myChamp, s.ally, s.bench, s.benchOn = "", 0, nil, nil, false
+		})
 	}()
 	// 1. 阵容缺前排(全脆皮) + 板凳有胜率不掉 0.5pp 的前排阿木木(32, 48.82%) vs 手上的金克丝(222, 48.07%)
 	me := champByID(222)
@@ -79,11 +79,11 @@ func TestBenchCompFit(t *testing.T) {
 	}
 
 	// 4. 验证选人状态 JSON 与面板绘制都不越界
-	reco.Lock()
-	reco.phase, reco.myChamp, reco.gameMode, reco.queueID = "ChampSelect", 222, "KIWI", 3270
-	reco.ally = []int{99, 61, 103}
-	reco.bench, reco.benchOn = []benchChamp{{ID: 32}, {ID: 51}}, true
-	reco.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.phase, s.myChamp, s.gameMode, s.queueID = "ChampSelect", 222, "KIWI", 3270
+		s.ally = []int{99, 61, 103}
+		s.bench, s.benchOn = []benchChamp{{ID: 32}, {ID: 51}}, true
+	})
 	st := recoStateJSON()
 	bench, _ := st["bench"].([]map[string]any)
 	if len(bench) != 2 || bench[0]["compFit"] != "补前排" {

@@ -34,33 +34,33 @@ func TestAugPreview(t *testing.T) {
 	recoInit()
 	loadAugTemplates()
 	champ, _ := strconv.Atoi(os.Getenv("HEXKIT_PREVIEW_CHAMP"))
-	reco.Lock()
-	reco.myChamp, reco.gameMode = champ, "KIWI"
-	if pk := os.Getenv("HEXKIT_PREVIEW_PICKED"); pk != "" { // 模拟已选海克斯(逗号分隔 id)
-		reco.augPicked = strings.Split(pk, ",")
-	}
-	if lv, _ := strconv.Atoi(os.Getenv("HEXKIT_PREVIEW_LEVEL")); lv > 0 { // 模拟局内数据(等级; 技能名用占位)
-		reco.liveOK, reco.liveAt, reco.myItemsOK, reco.myLevel = true, time.Now(), true, lv
-		reco.myAbil = [4]string{"技能一", "技能二", "技能三", "大招"}
-	}
-	if it := os.Getenv("HEXKIT_PREVIEW_ITEMS"); it != "" { // 模拟身上的装备(逗号分隔 id)和金币
-		reco.myItems = nil
-		for _, x := range strings.Split(it, ",") {
-			if n, err := strconv.Atoi(strings.TrimSpace(x)); err == nil {
-				reco.myItems = append(reco.myItems, n)
-			}
+	session.setForTest(func(s *sessionState) {
+		s.myChamp, s.gameMode = champ, "KIWI"
+		if pk := os.Getenv("HEXKIT_PREVIEW_PICKED"); pk != "" { // 模拟已选海克斯(逗号分隔 id)
+			s.augPicked = strings.Split(pk, ",")
 		}
-		reco.myItemsOK = true
-	}
-	if g, err := strconv.ParseFloat(os.Getenv("HEXKIT_PREVIEW_GOLD"), 64); err == nil {
-		reco.myGold = g
-	}
-	reco.myDead = os.Getenv("HEXKIT_PREVIEW_DEAD") != ""
+		if lv, _ := strconv.Atoi(os.Getenv("HEXKIT_PREVIEW_LEVEL")); lv > 0 { // 模拟局内数据(等级; 技能名用占位)
+			s.liveOK, s.liveAt, s.myItemsOK, s.myLevel = true, time.Now(), true, lv
+			s.myAbil = [4]string{"技能一", "技能二", "技能三", "大招"}
+		}
+		if it := os.Getenv("HEXKIT_PREVIEW_ITEMS"); it != "" { // 模拟身上的装备(逗号分隔 id)和金币
+			s.myItems = nil
+			for _, x := range strings.Split(it, ",") {
+				if n, err := strconv.Atoi(strings.TrimSpace(x)); err == nil {
+					s.myItems = append(s.myItems, n)
+				}
+			}
+			s.myItemsOK = true
+		}
+		if g, err := strconv.ParseFloat(os.Getenv("HEXKIT_PREVIEW_GOLD"), 64); err == nil {
+			s.myGold = g
+		}
+		s.myDead = os.Getenv("HEXKIT_PREVIEW_DEAD") != ""
+		if os.Getenv("HEXKIT_PREVIEW_BAND") != "" {
+			s.gameID = 4242
+		}
+	})
 	band := os.Getenv("HEXKIT_PREVIEW_BAND") // 模拟本局乐队(headliner.go 的 id, 如 Heartsteel / Pentakill)
-	if band != "" {
-		reco.gameID = 4242
-	}
-	reco.Unlock()
 	if band != "" {
 		headliner.Lock()
 		headliner.game, headliner.band = 4242, band
@@ -87,11 +87,7 @@ func TestAugPreview(t *testing.T) {
 		}
 	}
 	*flagDev = true
-	augState.Lock()
-	augState.Active, augState.Source, augState.Choices, augState.At = true, "test", res.choices, time.Now()
-	augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.hwnd = 0, 0, img.Bounds().Dx(), img.Bounds().Dy(), 0
-	augState.champ = champ
-	augState.Unlock()
+	augTestSetOffer(res.choices, img.Bounds().Dx(), img.Bounds().Dy(), champ)
 	out := devPreview(img)
 	if os.Getenv("HEXKIT_PREVIEW_WARM") != "" { // 等图标下载完再画一次(配 HEXKIT_DATADIR 指到固定目录, 下次直接用缓存)
 		for g, i := imgGen(), 0; i < 40; i++ {

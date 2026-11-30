@@ -1037,9 +1037,7 @@ func scanByIcons(img *image.RGBA, useOCR bool) scanResult {
 		return res
 	}
 	res.ok = true
-	reco.Lock()
-	me := reco.myChamp
-	reco.Unlock()
+	me := session.MyChamp()
 	var byOCR [3]string
 	if useOCR {
 		byOCR, res.ocrText = ocrCards(img, res.hits)
@@ -1340,9 +1338,7 @@ func augScanOnce(immediate bool, source string) bool {
 	augState.Lock()
 	gen := augState.gen
 	augState.Unlock()
-	reco.Lock()
-	champAtStart := reco.myChamp
-	reco.Unlock()
+	champAtStart := session.MyChamp()
 	t0 := time.Now()
 	img, src, ox, oy, ghwnd, err := grabGameAt()
 	if err != nil {
@@ -1436,7 +1432,7 @@ func augProcessShot(img *image.RGBA, src string, ox, oy int, ghwnd uintptr, imme
 	}
 	activeOCR := augState.Active && len(augState.Choices) > 0 && augState.Choices[0].By == "ocr"
 	if byOCR || activeOCR { // 图标路线(没有中文 OCR 的电脑)不走跟踪
-		merged := trackOffer(res.choices, fresh, img.Bounds().Dy(), now)
+		merged := trackOffer(&augState.slots, augState.Active, res.choices, fresh, img.Bounds().Dy(), now)
 		switch {
 		case nFresh == 0: // 一张都没读到: 当作没有(连续两次收起; 卡片还在时至少能读到一张)
 			res.ok = false
@@ -1532,13 +1528,7 @@ func augWatchLoop() {
 		} else {
 			time.Sleep(500 * time.Millisecond) // 没有三选一时只截图看金边(很便宜), 卡片弹出来更快标上
 		}
-		reco.Lock()
-		inGame := reco.inGame
-		mode := reco.gameMode
-		mayhem := isMayhemQueue(reco.queueID) || mode == "KIWI" || mode == "" || mode == "ARAM"
-		me := reco.myChamp
-		liveOK := reco.liveOK
-		reco.Unlock()
+		inGame, mayhem, liveOK, me := session.AugWatchContext()
 
 		augState.Lock()
 		src := augState.Source
@@ -1631,7 +1621,7 @@ func augDiag(note string, seen map[string]bool, black *int, told *bool) {
 func closeOffer() {
 	augState.Lock()
 	choices := append([]augChoice(nil), augState.Choices...)
-	latest := slotLatestIDs()
+	latest := slotLatestIDs(&augState.slots)
 	src := augState.Source
 	augState.Active = false
 	augState.gen++ // 在途的扫描作废(收起后不会被旧截图画回来)
@@ -1641,6 +1631,63 @@ func closeOffer() {
 	if src == "auto" || src == "f8" {
 		augOfferClosed(choices, latest)
 	}
+}
+
+func augOrigin() (orgX, orgY int) {
+	augState.Lock()
+	defer augState.Unlock()
+	return augState.orgX, augState.orgY
+}
+
+func augOverlaySnapshot(allowTest bool) (ok bool, hideWhy string, hwnd uintptr, orgX, orgY, orgW, orgH, champ int, cs []augChoice) {
+	augState.Lock()
+	defer augState.Unlock()
+	ok = augState.Active && (augState.Source == "auto" || augState.Source == "f8" || (allowTest && augState.Source == "test"))
+	if ok && augState.Source != "test" && time.Since(augState.At) > 6*time.Second {
+		ok, hideWhy = false, "超过 6 秒没扫到卡"
+	}
+	hwnd, orgX, orgY, orgW, orgH, champ = augState.hwnd, augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.champ
+	if ok {
+		for _, c := range augState.Choices {
+			if c.CardR > c.CardL && c.CardB > c.CardT {
+				c.Best = false
+				cs = append(cs, c)
+			}
+		}
+	}
+	return ok, hideWhy, hwnd, orgX, orgY, orgW, orgH, champ, cs
+}
+
+func augClickTargets() (active bool, rects [][4]int, ids []string, slots []int) {
+	augState.Lock()
+	defer augState.Unlock()
+	active = augState.Active && (augState.Source == "auto" || augState.Source == "f8")
+	for _, c := range augState.Choices {
+		rects = append(rects, [4]int{augState.orgX + c.CardL, augState.orgY + c.CardT, augState.orgX + c.CardR, augState.orgY + c.CardB})
+		ids = append(ids, c.ID)
+		slots = append(slots, c.Slot)
+	}
+	return active, rects, ids, slots
+}
+
+func augCurrentGen() int {
+	augState.Lock()
+	defer augState.Unlock()
+	return augState.gen
+}
+
+func augIsActive() bool {
+	augState.Lock()
+	defer augState.Unlock()
+	return augState.Active
+}
+
+func augTestSetOffer(choices []augChoice, orgW, orgH, champ int) {
+	augState.Lock()
+	defer augState.Unlock()
+	augState.gen++
+	augState.Active, augState.Source, augState.Choices, augState.At = true, "test", append([]augChoice(nil), choices...), time.Now()
+	augState.orgX, augState.orgY, augState.orgW, augState.orgH, augState.hwnd, augState.champ = 0, 0, orgW, orgH, 0, champ
 }
 
 // ---------- 全局热键 F8 ----------
@@ -1702,9 +1749,7 @@ func handleAug(w http.ResponseWriter, r *http.Request) {
 			"at": augState.At.Format("15:04:05"), "note": augState.Note, "scanMs": augState.ScanMs,
 			"tmplN": len(augTmpls), "augN": len(augByID), "ocr": ocrStatus()}
 		augState.Unlock()
-		reco.Lock()
-		out["inGame"], out["mode"] = reco.inGame, reco.gameMode
-		reco.Unlock()
+		out["inGame"], out["mode"] = session.AugHTTPState()
 		out["geo"] = geo()
 		js(200, out)
 
@@ -1717,9 +1762,7 @@ func handleAug(w http.ResponseWriter, r *http.Request) {
 
 	case "manual": // 手动选三个强化 → 推荐
 		ids := strings.Split(q.Get("ids"), ",")
-		reco.Lock()
-		me := reco.myChamp
-		reco.Unlock()
+		me := session.MyChamp()
 		if c := resolveChamp(q.Get("champ")); c != nil {
 			me = c.ID
 		}

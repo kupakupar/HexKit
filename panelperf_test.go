@@ -11,14 +11,14 @@ import (
 // TestPanelRenderTime 选人面板画一次要多久(换英雄时界面线程会卡多久)
 func TestPanelRenderTime(t *testing.T) {
 	setDB(recoLoadDB())
-	reco.Lock()
-	reco.phase, reco.myChamp, reco.gameMode, reco.queueID = "ChampSelect", 245, "KIWI", 3270
-	reco.bench, reco.benchOn = []benchChamp{{ID: 777}, {ID: 157}, {ID: 103}, {ID: 222}}, true
-	reco.Unlock()
+	session.setForTest(func(st *sessionState) {
+		st.phase, st.myChamp, st.gameMode, st.queueID = "ChampSelect", 245, "KIWI", 3270
+		st.bench, st.benchOn = []benchChamp{{ID: 777}, {ID: 157}, {ID: 103}, {ID: 222}}, true
+	})
 	for _, champ := range []int{245, 777, 157} {
-		reco.Lock()
-		reco.myChamp = champ
-		reco.Unlock()
+		session.setForTest(func(st *sessionState) {
+			st.myChamp = champ
+		})
 		s := takePanelSnap()
 		t0 := time.Now()
 		cv, hits := drawPanel(s, 1.5, "", false, "")

@@ -86,9 +86,7 @@ func autoRequeue() {
 		return
 	}
 	defer requeueBusy.Store(false)
-	reco.Lock()
-	game := reco.gameID
-	reco.Unlock()
+	game := session.GameID()
 	requeueLobby.Lock()
 	solo, queue, custom, at := requeueLobby.solo, requeueLobby.queue, requeueLobby.custom, requeueLobby.at
 	requeueLobby.Unlock()
