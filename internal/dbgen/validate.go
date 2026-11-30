@@ -336,6 +336,6 @@ func spearman(ps []tw) float64 {
 }
 
 // writeReport 写 db_report.md(项目根目录, 和 reco_db.json 一起提交)
-func writeReport(report string) {
-	_ = atomicfile.Write(filepath.Join(opt.Out, "db_report.md"), []byte(report))
+func writeReport(outDir, report string) {
+	_ = atomicfile.Write(filepath.Join(outDir, "db_report.md"), []byte(report))
 }

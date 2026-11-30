@@ -40,7 +40,7 @@ func comboNorm(s string) string {
 }
 
 // buildCombos 下载组合数据, 按当前英雄和海克斯池对上的写进各英雄; 返回(采用条数, 说明)
-func buildCombos(db *outDB) (int, string) {
+func (g *generator) buildCombos(db *outDB) (int, string) {
 	var idx struct {
 		License struct {
 			Name        string `json:"name"`
@@ -51,7 +51,7 @@ func buildCombos(db *outDB) (int, string) {
 			Files map[string]map[string]string `json:"files"`
 		} `json:"latest"`
 	}
-	if err := fetchJSON(comboIndexURL, &idx); err != nil {
+	if err := g.fetchJSON(comboIndexURL, &idx); err != nil {
 		return 0, "索引下载失败: " + err.Error()
 	}
 	if idx.License.Name != "CC BY 4.0" {
@@ -70,7 +70,7 @@ func buildCombos(db *outDB) (int, string) {
 			Types    []string            `json:"types"`
 		} `json:"rows"`
 	}
-	if err := fetchJSON(u, &data); err != nil {
+	if err := g.fetchJSON(u, &data); err != nil {
 		return 0, "组合下载失败: " + err.Error()
 	}
 	if !strings.HasPrefix(data.License, "CC BY 4.0") {
@@ -129,8 +129,8 @@ func buildCombos(db *outDB) (int, string) {
 // markAugChanges 和上一份库(输出目录里的正式库, 没有就 .prev)比, 记每张海克斯第一次出现的版本和描述最近变化的版本。
 // 新版本当天: 新卡 Since = 当前版本, 改了描述的卡 Changed = 当前版本(界面标「新卡」「本版改动」, 估计模型对它们的旧数据加大失配)。
 // 没有上一份库(第一次生成)时都留空。
-func markAugChanges(db *outDB) {
-	old := loadOldDB()
+func (g *generator) markAugChanges(db *outDB) {
+	old := g.loadOldDB()
 	if old == nil {
 		return
 	}
@@ -157,9 +157,9 @@ func markAugChanges(db *outDB) {
 }
 
 // loadOldDB 输出目录里上一份库(正式库, 没有就 .prev); 读不到返回 nil
-func loadOldDB() *outDB {
+func (g *generator) loadOldDB() *outDB {
 	for _, n := range []string{"reco_db.json", "reco_db.json.prev"} {
-		b, err := os.ReadFile(filepath.Join(opt.Out, n))
+		b, err := os.ReadFile(filepath.Join(g.opt.Out, n))
 		if err != nil {
 			continue
 		}
@@ -188,19 +188,17 @@ type cdCatalog struct {
 	off map[string]bool
 }
 
-var cdLast cdCatalog // 最近一次 cdragonAugments 读到的原始目录(生成器单线程用)
-
-func cdragonAugments() (map[string]cdAug, error) {
-	cdLast = cdCatalog{all: map[string]bool{}, goh: map[string]bool{}, off: map[string]bool{}}
+func (g *generator) cdragonAugments() (map[string]cdAug, error) {
+	g.cd = cdCatalog{all: map[string]bool{}, goh: map[string]bool{}, off: map[string]bool{}}
 	var kiwi map[string]json.RawMessage
-	if err := fetchJSON(cdRaw+"game/maps/modespecificdata/kiwi.bin.json", &kiwi); err != nil {
+	if err := g.fetchJSON(cdRaw+"game/maps/modespecificdata/kiwi.bin.json", &kiwi); err != nil {
 		return nil, err
 	}
 	var names []struct {
 		ID   int    `json:"id"`
 		Name string `json:"nameTRA"`
 	}
-	if err := fetchJSON(cdRaw+"plugins/rcp-be-lol-game-data/global/zh_cn/v1/cherry-augments.json", &names); err != nil {
+	if err := g.fetchJSON(cdRaw+"plugins/rcp-be-lol-game-data/global/zh_cn/v1/cherry-augments.json", &names); err != nil {
 		// 中文名只用来补 aramgg 还没收的新卡; 下载失败不影响目录(删卡/停用的判断)
 		log.Printf("游戏文件海克斯中文名不可用(这次不补新卡): %v", err)
 		names = nil
@@ -223,14 +221,14 @@ func cdragonAugments() (map[string]cdAug, error) {
 			continue
 		}
 		if strings.HasPrefix(a.NameID, "GoH_") { // 乐队(Headliner)专属的选择(五杀乐队: 强化哪个技能), 不是三选一卡池里的卡
-			cdLast.goh[strconv.Itoa(a.ID)] = true
+			g.cd.goh[strconv.Itoa(a.ID)] = true
 			continue
 		}
 		if a.Enabled != nil && !*a.Enabled {
-			cdLast.off[strconv.Itoa(a.ID)] = true
+			g.cd.off[strconv.Itoa(a.ID)] = true
 			continue
 		}
-		cdLast.all[strconv.Itoa(a.ID)] = true
+		g.cd.all[strconv.Itoa(a.ID)] = true
 		name := nm[a.ID]
 		if name == "" || strings.Contains(name, "_") { // 没有中文名 / 占位名(GoH_..._BlankName)
 			continue
@@ -252,9 +250,9 @@ func cdragonAugments() (map[string]cdAug, error) {
 		}
 		out[strconv.Itoa(a.ID)] = cdAug{Name: name, Rarity: r, Icon: icon}
 	}
-	if len(cdLast.all) < 100 {
-		n := len(cdLast.all)
-		cdLast = cdCatalog{all: map[string]bool{}, goh: map[string]bool{}, off: map[string]bool{}}
+	if len(g.cd.all) < 100 {
+		n := len(g.cd.all)
+		g.cd = cdCatalog{all: map[string]bool{}, goh: map[string]bool{}, off: map[string]bool{}}
 		return nil, fmt.Errorf("游戏文件里的海克斯太少(%d), 格式可能变了", n)
 	}
 	return out, nil

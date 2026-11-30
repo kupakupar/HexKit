@@ -46,47 +46,43 @@ func num(v any) float64 {
 	return math.NaN()
 }
 
-var aramggKeyBad bool // 这次运行里官方接口已拒绝过, 后面都走公开文件
-
-func aramggHeader() map[string]string {
-	if opt.AramggKey == "" || aramggKeyBad {
+func (g *generator) aramggHeader() map[string]string {
+	if g.opt.AramggKey == "" || g.aramggKeyBad {
 		return nil
 	}
-	return map[string]string{"Authorization": "Bearer " + opt.AramggKey}
+	return map[string]string{"Authorization": "Bearer " + g.opt.AramggKey}
 }
 
 // aramggChampTuples 单英雄海克斯统计的原始元组 [[id, stats_json, version, date]]:
 // 有 Key 走官方接口(/data/champion-augments, 1 额度), 否则/失败时用网站的公开文件
-func aramggChampTuples(id string) ([][]any, error) {
-	if h := aramggHeader(); h != nil {
-		b, err := fetchH(aramggAPI+"champion-augments/"+id+".json", h)
+func (g *generator) aramggChampTuples(id string) ([][]any, error) {
+	if h := g.aramggHeader(); h != nil {
+		b, err := g.fetchH(aramggAPI+"champion-augments/"+id+".json", h)
 		if err == nil {
 			var t [][]any
 			if json.Unmarshal(b, &t) == nil {
-				aramggUsedAPI = true
+				g.aramggUsedAPI = true
 				return t, nil
 			}
-			dropCache(aramggAPI + "champion-augments/" + id + ".json")
+			g.dropCache(aramggAPI + "champion-augments/" + id + ".json")
 		} else if err == errAramggAPI {
-			aramggKeyBad = true
+			g.aramggKeyBad = true
 		}
 	}
 	var outer struct {
 		ChampionAugments [][]any `json:"championAugments"`
 	}
-	if err := fetchJSON(aramggChampURL+id+".json", &outer); err != nil {
+	if err := g.fetchJSON(aramggChampURL+id+".json", &outer); err != nil {
 		return nil, err
 	}
 	return outer.ChampionAugments, nil
 }
 
-var aramggUsedAPI bool
-
 // buildAramggChamp 填 c.AWR/AMean/AWRPatch/Trios; 返回胜率的统计版本。
 // 腾讯标的每海克斯档位不进库: 体检显示它和国服胜率的吻合度不如 iesdev(秩相关 -0.63 vs -0.71),
 // 两套档位混用会自相矛盾; 原始响应仍在 gendb_cache 里可查。
-func buildAramggChamp(c *outChamp, id string, enabled map[string]bool) (string, error) {
-	tuples, err := aramggChampTuples(id)
+func (g *generator) buildAramggChamp(c *outChamp, id string, enabled map[string]bool) (string, error) {
+	tuples, err := g.aramggChampTuples(id)
 	if err != nil {
 		return "", err
 	}
@@ -102,8 +98,8 @@ func buildAramggChamp(c *outChamp, id string, enabled map[string]bool) (string, 
 		Trios    map[string]map[string]any `json:"augment_trios"`
 	}
 	if err := json.Unmarshal([]byte(raw), &inner); err != nil {
-		dropCache(aramggChampURL + id + ".json")
-		dropCache(aramggAPI + "champion-augments/" + id + ".json")
+		g.dropCache(aramggChampURL + id + ".json")
+		g.dropCache(aramggAPI + "champion-augments/" + id + ".json")
 		return "", err
 	}
 	// aramgg 逐个海克斯切换统计版本(热门的先攒够 255 局切到新版本), 同英雄常混着 16.19/16.20。
@@ -270,7 +266,7 @@ func champTierOf(wr float64) int {
 }
 
 // buildCNChampStats 国服海克斯英雄胜率(aramgg champions-stats, 来源 tencent CN) → 英雄档位
-func buildCNChampStats(db *outDB) (string, string) {
+func (g *generator) buildCNChampStats(db *outDB) (string, string) {
 	var rows []struct {
 		ID      string  `json:"championId"`
 		WR      float64 `json:"winRate"`
@@ -280,17 +276,17 @@ func buildCNChampStats(db *outDB) (string, string) {
 		Source  string  `json:"source"`
 	}
 	err := fmt.Errorf("没有官方接口 Key")
-	if h := aramggHeader(); h != nil {
+	if h := g.aramggHeader(); h != nil {
 		var b []byte
-		if b, err = fetchH(aramggAPI+"champions-stats.json", h); err == nil {
+		if b, err = g.fetchH(aramggAPI+"champions-stats.json", h); err == nil {
 			err = json.Unmarshal(b, &rows)
 		}
 		if err == errAramggAPI {
-			aramggKeyBad = true
+			g.aramggKeyBad = true
 		}
 	}
 	if err != nil {
-		err = fetchJSON("https://aramgg.com/data/champions-stats.json", &rows)
+		err = g.fetchJSON("https://aramgg.com/data/champions-stats.json", &rows)
 	}
 	if err != nil {
 		log.Printf("国服英雄胜率缺失(退回 iesdev 档位): %v", err)
@@ -383,8 +379,8 @@ func augItems(db *outDB, text string) []string {
 	return out
 }
 
-func aramggVia() string {
-	if aramggUsedAPI {
+func (g *generator) aramggVia() string {
+	if g.aramggUsedAPI {
 		return "官方数据 API"
 	}
 	return "网站公开数据文件"

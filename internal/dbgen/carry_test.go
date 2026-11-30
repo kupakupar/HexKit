@@ -119,7 +119,7 @@ func TestAugIconsReuse(t *testing.T) {
 	}
 	_ = os.WriteFile(root+"/augmap.json", []byte(`{"1001":{"iconKey":"foo_large"}}`), 0o644)
 	_ = os.WriteFile(dir+"/1001.png", []byte("OLDPNG"), 0o644)
-	ic := newAugIcons(dir)
+	ic := newAugIcons(dir, nil)
 	if err := ic.get("1001", "foo_large.png"); err != nil || ic.reused != 1 {
 		t.Fatalf("应沿用旧图标: err=%v reused=%d", err, ic.reused)
 	}
@@ -127,10 +127,10 @@ func TestAugIconsReuse(t *testing.T) {
 		t.Fatal("旧图标被改了")
 	}
 	_ = os.WriteFile(root+"/augicon_keys.json", []byte(`{"1001":"bar_large"}`), 0o644) // key 记录优先于 augmap
-	if ic2 := newAugIcons(dir); ic2.keys["1001"] != "bar_large" {
+	if ic2 := newAugIcons(dir, nil); ic2.keys["1001"] != "bar_large" {
 		t.Fatalf("应读 augicon_keys.json: %v", ic2.keys)
 	}
-	ic2 := newAugIcons(dir)
+	ic2 := newAugIcons(dir, nil)
 	ic2.keys["2108"] = "old_key"
 	if !ic2.pruneKeys(map[string]bool{"1001.png": true}) || ic2.keys["2108"] != "" || ic2.keys["1001"] == "" {
 		t.Fatalf("pruneKeys 应清理废弃 key: %v", ic2.keys)

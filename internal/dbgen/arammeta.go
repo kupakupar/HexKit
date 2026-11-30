@@ -72,8 +72,8 @@ type amRaw struct {
 	known   map[string]int // 分轮之和等于总局数、没混上个版本: 胜场已知(核对还原用)
 }
 
-// amState 一次生成里 arammeta 的状态(buildChampions 逐个英雄收集, finishArammeta 统一还原)
-var amState struct {
+// arammetaState 一次生成里 arammeta 的状态(buildChampions 逐个英雄收集, finishArammeta 统一还原)
+type arammetaState struct {
 	tl    *amTierList
 	off   string // 不可用的原因
 	patch string // 统计版本(patch_prefix)
@@ -86,29 +86,30 @@ var amState struct {
 	stage map[string]*[4][2]float64
 }
 
-func arammetaInit() {
-	amState.tl, amState.off, amState.raws, amState.note, amState.patch = nil, "", nil, "", ""
-	amState.stage = map[string]*[4][2]float64{}
-	amState.start, amState.spent, amState.fails = time.Now(), 0, 0
+func (g *generator) arammetaInit() {
+	g.am = arammetaState{
+		start: time.Now(),
+		stage: map[string]*[4][2]float64{},
+	}
 	var tl amTierList
-	if err := fetchJSON(arammetaBase+"tier-list.json", &tl); err != nil {
-		amState.off = "tier-list 下载失败: " + err.Error()
+	if err := g.fetchJSON(arammetaBase+"tier-list.json", &tl); err != nil {
+		g.am.off = "tier-list 下载失败: " + err.Error()
 		return
 	}
 	if len(tl.Champs) < 100 || tl.DetailVersion == "" || tl.Patch == "" {
-		amState.off = fmt.Sprintf("tier-list 结构变了(英雄 %d, detailVersion %q, patch %q)", len(tl.Champs), tl.DetailVersion, tl.Patch)
+		g.am.off = fmt.Sprintf("tier-list 结构变了(英雄 %d, detailVersion %q, patch %q)", len(tl.Champs), tl.DetailVersion, tl.Patch)
 		return
 	}
 	if tl.DetailBase != "api/champions" {
-		amState.off = "detailBase 变了: " + tl.DetailBase
+		g.am.off = "detailBase 变了: " + tl.DetailBase
 		return
 	}
-	amState.tl, amState.patch = &tl, tl.Patch
+	g.am.tl, g.am.patch = &tl, tl.Patch
 }
 
 // buildArammetaChamp 下载一个英雄的海克斯统计(还原放到 finishArammeta, 要先用全体数据拟合 K)
-func buildArammetaChamp(c *outChamp, id string, enabled map[string]bool) error {
-	tl := amState.tl
+func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[string]bool) error {
+	tl := g.am.tl
 	if tl == nil {
 		return fmt.Errorf("arammeta 不可用")
 	}
@@ -116,26 +117,26 @@ func buildArammetaChamp(c *outChamp, id string, enabled map[string]bool) error {
 	if !ok || !(tc.WR > 0.2 && tc.WR < 0.8) || !(tc.RawWR > 0.2 && tc.RawWR < 0.8) {
 		return fmt.Errorf("没有这个英雄")
 	}
-	if amState.spent > arammetaBudget || amState.fails >= 5 {
-		amState.tl = nil // 可选来源不能拖住整次生成: 已收集的照常还原
-		amState.off = fmt.Sprintf("超过时间预算或连续失败(请求用时 %s, 连续失败 %d), 后面的英雄不再请求", amState.spent.Round(time.Second), amState.fails)
-		return fmt.Errorf("%s", amState.off)
+	if g.am.spent > arammetaBudget || g.am.fails >= 5 {
+		g.am.tl = nil // 可选来源不能拖住整次生成: 已收集的照常还原
+		g.am.off = fmt.Sprintf("超过时间预算或连续失败(请求用时 %s, 连续失败 %d), 后面的英雄不再请求", g.am.spent.Round(time.Second), g.am.fails)
+		return fmt.Errorf("%s", g.am.off)
 	}
 	u := arammetaBase + "champions/" + id + ".json?v=" + url.QueryEscape(tl.DetailVersion)
 	var m amChamp
 	t0 := time.Now()
-	err := fetchJSON(u, &m)
-	amState.spent += time.Since(t0)
+	err := g.fetchJSON(u, &m)
+	g.am.spent += time.Since(t0)
 	if err != nil {
-		amState.fails++
+		g.am.fails++
 		if err == errArammetaBlocked {
-			amState.tl, amState.off = nil, "源站拒绝访问(429/403)" // 后面的英雄不再请求; 已收集的照常还原
+			g.am.tl, g.am.off = nil, "源站拒绝访问(429/403)" // 后面的英雄不再请求; 已收集的照常还原
 		}
 		return err
 	}
-	amState.fails = 0
+	g.am.fails = 0
 	if len(m.Pool) == 0 {
-		dropCache(u)
+		g.dropCache(u)
 		return fmt.Errorf("没有 poolAugments")
 	}
 	r := &amRaw{id: id, c: c, b: tc.RawWR, prevMix: tc.PrevMix, pool: map[string]amEntry{}, known: map[string]int{}}
@@ -183,10 +184,10 @@ func buildArammetaChamp(c *outChamp, id string, enabled map[string]bool) error {
 				}
 				// 第 k 个 slot = 第 k 个选取位置选到它的对局; 各轮相对这几轮合计的偏差(只比轮次之间, 不要求分轮之和等于总局数)
 				if len(e.Slots) == 4 && sg >= 100 && sg <= e.G {
-					st := amState.stage[aid]
+					st := g.am.stage[aid]
 					if st == nil {
 						st = &[4][2]float64{}
-						amState.stage[aid] = st
+						g.am.stage[aid] = st
 					}
 					mean := sw / sg
 					for k, s := range e.Slots {
@@ -199,7 +200,7 @@ func buildArammetaChamp(c *outChamp, id string, enabled map[string]bool) error {
 			}
 		}
 	}
-	amState.raws = append(amState.raws, r)
+	g.am.raws = append(g.am.raws, r)
 	return nil
 }
 
@@ -315,12 +316,12 @@ func fitArammetaK(obs []amObs) (k, rate, second float64, n int, ok bool) {
 }
 
 // finishArammeta 拟合 K → 核对 → 逐条反推原始胜率(MWR) 和英雄均值(MMean)
-func finishArammeta(db *outDB) {
-	if len(amState.raws) == 0 {
+func (g *generator) finishArammeta(db *outDB) {
+	if len(g.am.raws) == 0 {
 		return
 	}
 	var obs []amObs
-	for _, r := range amState.raws {
+	for _, r := range g.am.raws {
 		for _, e := range r.pool {
 			obs = append(obs, amObs{e.WR, e.G, r.b})
 		}
@@ -336,7 +337,7 @@ func finishArammeta(db *outDB) {
 	}
 	allRate := float64(nOK) / float64(len(obs))
 	nKnown, nHit := 0, 0
-	for _, r := range amState.raws {
+	for _, r := range g.am.raws {
 		for aid, w := range r.known {
 			e := r.pool[aid]
 			nKnown++
@@ -354,7 +355,7 @@ func finishArammeta(db *outDB) {
 		note += " → 不可信, 只用胜场已知的条目"
 	}
 	nInv, nClamp, nMiss, nWide := 0, 0, 0, 0
-	for _, r := range amState.raws {
+	for _, r := range g.am.raws {
 		c := r.c
 		c.MWR = map[string][2]float64{}
 		var sw, sg float64
@@ -399,22 +400,22 @@ func finishArammeta(db *outDB) {
 	if good {
 		note += fmt.Sprintf("; 反推 %d 条(其中截限分支 %d), 复现不了 %d 条, 胜场跨度太大 %d 条", nInv, nClamp, nMiss, nWide)
 	}
-	amState.note = note
-	log.Printf("arammeta: %s", amState.note)
+	g.am.note = note
+	log.Printf("arammeta: %s", g.am.note)
 }
 
 // finishStage 每张海克斯各轮次(第 1~4 屏)相对它自己全轮平均的胜率偏差, 跨英雄合并 + 经验贝叶斯收缩,
 // 写进 outAug.Stage / StageW(各轮次选取占比, 运行时按它重新居中, 避免和本英雄已混好各轮次的估计重复修正)。
 // 2026-10-18 检验: 30 张卡 |z|>4(燃烧利息第 1 轮 +2.2 / 第 4 轮 -3.4); 一半英雄估、另一半验, 去噪误差降 67%。
 // stale: arammeta 不是当前版本 → 偏差减半(机制大体不变, 但数值可能改了)
-func finishStage(db *outDB, stale bool) string {
-	if len(amState.stage) == 0 {
+func (g *generator) finishStage(db *outDB, stale bool) string {
+	if len(g.am.stage) == 0 {
 		return "没有分轮数据"
 	}
 	// 收缩强度: 各(海克斯, 轮次)偏差的平方均值 - 抽样方差均值 = 真实轮次效应方差
 	var sq, nv float64
 	n := 0
-	for _, st := range amState.stage {
+	for _, st := range g.am.stage {
 		for _, x := range st {
 			if x[1] >= 300 {
 				d := x[0] / x[1]
@@ -433,7 +434,7 @@ func finishStage(db *outDB, stale bool) string {
 		k = 0.5
 	}
 	nAug, nBig := 0, 0
-	for aid, st := range amState.stage {
+	for aid, st := range g.am.stage {
 		a := db.Augments[aid]
 		if a == nil {
 			continue
@@ -457,7 +458,7 @@ func finishStage(db *outDB, stale bool) string {
 			s[i] = r4(k * d * tau2 / (tau2 + v))
 			big = big || math.Abs(s[i]) >= 0.015
 		}
-		a.Stage, a.StageW, a.StageP, a.StageOld = &s, &w, amState.patch, stale // stale: 已经减过半, 以后沿用不再减
+		a.Stage, a.StageW, a.StageP, a.StageOld = &s, &w, g.am.patch, stale // stale: 已经减过半, 以后沿用不再减
 		nAug++
 		if big {
 			nBig++

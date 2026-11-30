@@ -49,7 +49,7 @@ func patchMinor(v string) string {
 }
 
 // fitAugEstimates 写每个英雄的 AEst / ABase 和库级的 AugModel
-func fitAugEstimates(db *outDB) {
+func fitAugEstimates(db *outDB, amPatch string) {
 	cur := patchMinor(db.DDragon)
 	type ent struct {
 		c    *outChamp
@@ -79,7 +79,7 @@ func fitAugEstimates(db *outDB) {
 			}
 		}
 		if c.MMean > 0 {
-			stale := amState.patch != cur || c.MPrevMix > 0.05
+			stale := amPatch != cur || c.MPrevMix > 0.05
 			for aid, w := range c.MWR {
 				get(aid).m = &augObs{x: w[0] - c.MMean, n: w[1], wr: w[0], stale: stale}
 			}

@@ -88,15 +88,15 @@ func TestArammetaLive(t *testing.T) {
 	if os.Getenv("HEXKIT_AMLIVE") == "" {
 		t.Skip("设 HEXKIT_AMLIVE=1")
 	}
-	opt = Options{Cache: t.TempDir(), Light: time.Hour, Heavy: time.Hour}
-	arammetaInit()
-	if amState.off != "" {
-		t.Fatal(amState.off)
+	g := newGenerator(Options{Cache: t.TempDir(), Light: time.Hour, Heavy: time.Hour})
+	g.arammetaInit()
+	if g.am.off != "" {
+		t.Fatal(g.am.off)
 	}
 	var tl struct {
 		Augs map[string]struct{} `json:"augs"`
 	}
-	if err := fetchJSON(arammetaBase+"tier-list.json", &tl); err != nil {
+	if err := g.fetchJSON(arammetaBase+"tier-list.json", &tl); err != nil {
 		t.Fatal(err)
 	}
 	enabled := map[string]bool{}
@@ -106,15 +106,15 @@ func TestArammetaLive(t *testing.T) {
 		db.Augments[id] = &outAug{}
 	}
 	fails := 0
-	for id := range amState.tl.Champs {
+	for id := range g.am.tl.Champs {
 		c := &outChamp{}
 		db.Champions[id] = c
-		if err := buildArammetaChamp(c, id, enabled); err != nil {
+		if err := g.buildArammetaChamp(c, id, enabled); err != nil {
 			fails++
 			t.Logf("%s: %v", id, err)
 		}
 	}
-	finishArammeta(db)
+	g.finishArammeta(db)
 	nC, nE := 0, 0
 	for _, c := range db.Champions {
 		if len(c.MWR) > 0 {
@@ -122,9 +122,9 @@ func TestArammetaLive(t *testing.T) {
 			nE += len(c.MWR)
 		}
 	}
-	t.Logf("版本 %s; 失败 %d; %s", amState.patch, fails, amState.note)
+	t.Logf("版本 %s; 失败 %d; %s", g.am.patch, fails, g.am.note)
 	t.Logf("有数据的英雄 %d, 条目 %d", nC, nE)
-	t.Logf("分轮修正: %s", finishStage(db, false))
+	t.Logf("分轮修正: %s", g.finishStage(db, false))
 	big := 0
 	for aid, a := range db.Augments {
 		if a.Stage != nil {

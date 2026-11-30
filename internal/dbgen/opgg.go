@@ -21,10 +21,9 @@ import (
 )
 
 var (
-	flightRE   = regexp.MustCompile(`self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)`)
-	opggTitle  = regexp.MustCompile(`"children":"(Core builds|Boots|Starter items|Items)"`)
-	opggPatch  = regexp.MustCompile(`"sub":"aram_mayhem"[^}]*?"game_patch_version":"([0-9.]+)"`)
-	opggTables = []string{"Core builds", "Boots", "Starter items", "Items"}
+	flightRE  = regexp.MustCompile(`self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)`)
+	opggTitle = regexp.MustCompile(`"children":"(Core builds|Boots|Starter items|Items)"`)
+	opggPatch = regexp.MustCompile(`"sub":"aram_mayhem"[^}]*?"game_patch_version":"([0-9.]+)"`)
 )
 
 type opggRow struct {
@@ -98,14 +97,14 @@ func parseOpggItems(page []byte) (string, map[string][]opggRow, error) {
 //	备选   = 和核心有两件相同的其它组合里, 第三件换成了什么(真实的同流派替换)
 //	情境装 = 单件热度表(不分购买顺序), 去掉核心/鞋/与核心伤害类型冲突的
 //	鞋/出门装照搬; 召唤师技能/技能加点 OP.GG 这页没有, 借用极地大乱斗主流派
-func opggMayhemVariant(db *outDB, c *outChamp, key string) (*outVariant, string, error) {
-	page, err := fetch(opggBase + strings.ToLower(key) + "/items")
+func (g *generator) opggMayhemVariant(db *outDB, c *outChamp, key string) (*outVariant, string, error) {
+	page, err := g.fetch(opggBase + strings.ToLower(key) + "/items")
 	if err != nil {
 		return nil, "", err
 	}
 	patch, t, err := parseOpggItems(page)
 	if err != nil {
-		dropCache(opggBase + strings.ToLower(key) + "/items") // 改版/挑战页: 不留缓存
+		g.dropCache(opggBase + strings.ToLower(key) + "/items") // 改版/挑战页: 不留缓存
 		return nil, patch, err
 	}
 	// 总局数: 用场次最多的单件反推(低热度行的百分比舍入误差太大)
@@ -274,13 +273,13 @@ func opggMayhemVariant(db *outDB, c *outChamp, key string) (*outVariant, string,
 	}
 	// 召唤师技能/技能加点: 也取 OP.GG 海克斯页(同一来源、同一模式); 取不到才借极地大乱斗主流派并标明
 	v.SpellSrc, v.SkillSrc = "mayhem", "mayhem"
-	if sp, err := opggSpells(key); err == nil {
+	if sp, err := g.opggSpells(key); err == nil {
 		v.Spells = sp
 	} else if len(c.Variants) > 0 {
 		v.Spells, v.SpellSrc = c.Variants[0].Spells, "450"
 		log.Printf("  %s 海克斯召唤师技能缺失, 借极地大乱斗: %v", c.Name, err)
 	}
-	if sk, err := opggSkills(key); err == nil {
+	if sk, err := g.opggSkills(key); err == nil {
 		v.Skills = sk
 	} else if len(c.Variants) > 0 {
 		v.Skills, v.SkillSrc = c.Variants[0].Skills, "450"
@@ -438,14 +437,14 @@ func flight(page []byte) string {
 }
 
 // opggSpells 海克斯出装页的召唤师技能表(按热度排序, 页面上没有选取率数字)
-func opggSpells(key string) ([]statRow, error) {
-	page, err := fetch(opggBase + strings.ToLower(key) + "/build")
+func (g *generator) opggSpells(key string) ([]statRow, error) {
+	page, err := g.fetch(opggBase + strings.ToLower(key) + "/build")
 	if err != nil {
 		return nil, err
 	}
 	f := flight(page)
 	if !opggPatch.MatchString(f) {
-		dropCache(opggBase + strings.ToLower(key) + "/build")
+		g.dropCache(opggBase + strings.ToLower(key) + "/build")
 		return nil, fmt.Errorf("出装页没有海克斯大乱斗标记")
 	}
 	var out []statRow
@@ -472,15 +471,15 @@ func opggSpells(key string) ([]statRow, error) {
 }
 
 // opggSkills 海克斯技能页 skill_masteries 里局数最多的加点顺序(Q/W/E/R → 1/2/3/4, 与 iesdev 相同)
-func opggSkills(key string) (*outSkills, error) {
-	page, err := fetch(opggBase + strings.ToLower(key) + "/skills")
+func (g *generator) opggSkills(key string) (*outSkills, error) {
+	page, err := g.fetch(opggBase + strings.ToLower(key) + "/skills")
 	if err != nil {
 		return nil, err
 	}
 	f := flight(page)
 	loc := masteriesRE.FindStringIndex(f)
 	if loc == nil || !opggPatch.MatchString(f) {
-		dropCache(opggBase + strings.ToLower(key) + "/skills")
+		g.dropCache(opggBase + strings.ToLower(key) + "/skills")
 		return nil, fmt.Errorf("技能页没有 skill_masteries")
 	}
 	var ms []struct {

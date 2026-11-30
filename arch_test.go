@@ -277,3 +277,47 @@ func TestArchCanonicalAtomicWrite(t *testing.T) {
 		})
 	}
 }
+
+func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
+	root := moduleRoot(t)
+	allowedVars := map[string]bool{
+		// 哨兵错误
+		"errBlocked": true, "errAramggAPI": true, "errArammetaBlocked": true,
+		// 预编译正则
+		"itemRefRE": true, "markupRE": true, "comboNameRE": true,
+		"flightRE": true, "opggTitle": true, "opggPatch": true,
+		"spellRowRE": true, "metaIDRE": true, "masteriesRE": true,
+		"tagRE": true, "spaceRE": true, "iconRE": true,
+		// 静态只读查找表
+		"champTierCut": true, "tagMap": true, "statMap": true,
+		"descKW": true, "variantTagCN": true,
+	}
+	files := walkGoFiles(t, filepath.Join(root, "internal", "dbgen"), false)
+	fset := token.NewFileSet()
+	for _, fp := range files {
+		rel, _ := filepath.Rel(root, fp)
+		relSlash := filepath.ToSlash(rel)
+		f, err := parser.ParseFile(fset, fp, nil, 0)
+		if err != nil {
+			t.Fatalf("解析 %s 失败: %v", relSlash, err)
+		}
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs, ok := spec.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for _, id := range vs.Names {
+					if !allowedVars[id.Name] {
+						pos := fset.Position(id.Pos())
+						t.Errorf("%s:%d 禁止在 internal/dbgen 新增包级变量 %q（运行状态应放进 generator 结构体）", relSlash, pos.Line, id.Name)
+					}
+				}
+			}
+		}
+	}
+}
