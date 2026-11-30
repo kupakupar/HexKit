@@ -430,6 +430,10 @@ func checkStateOwnership(fset *token.FileSet, relSlash string, f *ast.File) []st
 		"lcuAuto":  "lcufeat.go",
 		"relic":    "relic.go",
 		"augState": "augrec.go",
+		"scanBusy": "augrec.go",
+		"augGeo":   "aug_match.go",
+		"augGeoMu": "aug_match.go",
+		"calib":    "dev_http.go",
 	}
 	var errs []string
 	for _, decl := range f.Decls {
@@ -576,12 +580,73 @@ func TestArchGuardsRejectBypasses(t *testing.T) {
 		}
 	}
 	for name, src := range map[string]string{
-		"write_map": `package dbgen; func f() { tagMap["x"] = "y" }`,
-		"del_map":   `package dbgen; func f() { delete(tagMap, "x") }`,
+		"write_map":  `package dbgen; func f() { tagMap["x"] = "y" }`,
+		"del_map":    `package dbgen; func f() { delete(tagMap, "x") }`,
 		"addr_slice": `package dbgen; func f() { _ = &champTierCut[0] }`,
 	} {
 		if errs := checkDBGenNoMutableRunGlobals(fset, "internal/dbgen/bad.go", parse(src)); len(errs) == 0 {
 			t.Errorf("checkDBGenNoMutableRunGlobals 未拦截反例 %s", name)
+		}
+	}
+}
+
+func TestArchLayerIsolation(t *testing.T) {
+	root := moduleRoot(t)
+	noHTTP := map[string]bool{
+		"session.go":    true,
+		"augrec.go":     true,
+		"aug_match.go":  true,
+		"reco.go":       true,
+		"itemplan.go":   true,
+		"augocr.go":     true,
+		"auground.go":   true,
+		"augtrack.go":   true,
+		"decisions.go":  true,
+		"headliner.go":  true,
+		"heartsteel.go": true,
+		"pentaui.go":    true,
+		"relic.go":      true,
+		"style.go":      true,
+		"tabboard.go":   true,
+		"tabrelic.go":   true,
+	}
+	noPlatform := map[string]bool{
+		"session.go":    true,
+		"augrec.go":     true,
+		"aug_match.go":  true,
+		"reco.go":       true,
+		"itemplan.go":   true,
+		"augocr.go":     true,
+		"auground.go":   true,
+		"augtrack.go":   true,
+		"decisions.go":  true,
+		"headliner.go":  true,
+		"heartsteel.go": true,
+		"pentaui.go":    true,
+		"relic.go":      true,
+		"style.go":      true,
+		"tabboard.go":   true,
+		"tabrelic.go":   true,
+	}
+	fset := token.NewFileSet()
+	for _, fp := range walkGoFiles(t, root, false) {
+		rel, _ := filepath.Rel(root, fp)
+		relSlash := filepath.ToSlash(rel)
+		if !noHTTP[relSlash] && !noPlatform[relSlash] {
+			continue
+		}
+		f, err := parser.ParseFile(fset, fp, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatalf("解析导入 %s 失败: %v", relSlash, err)
+		}
+		for _, imp := range f.Imports {
+			p := strings.Trim(imp.Path.Value, `"`)
+			if noHTTP[relSlash] && p == "net/http" {
+				t.Errorf("%s 属于核心/域内模块，禁止导入 net/http", relSlash)
+			}
+			if noPlatform[relSlash] && (p == "syscall" || p == "unsafe") {
+				t.Errorf("%s 属于纯逻辑模块，禁止导入 %s（Win32/底层操作请留在 win32.go 或 capture.go）", relSlash, p)
+			}
 		}
 	}
 }

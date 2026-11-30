@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"hexkit/internal/dbgen"
 	"math"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -495,107 +494,6 @@ func briefList(ids []int) []map[string]any {
 		}
 	}
 	return out
-}
-
-// ---------- HTTP ----------
-
-func handleReco(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	path := strings.TrimPrefix(r.URL.Path, "/reco/")
-	q := r.URL.Query()
-	db := curDB()
-	if db == nil {
-		w.WriteHeader(503)
-		w.Write([]byte(`{"error":"推荐库未载入"}`))
-		return
-	}
-	enc := json.NewEncoder(w)
-
-	switch path {
-	case "health":
-		enc.Encode(map[string]any{"ok": true, "patch": db.Patch, "ddragon": db.DDragon,
-			"generated": db.Generated, "statsDate": db.StatsDate, "sources": db.Sources,
-			"champions": len(db.Champions), "augments": len(db.Augments), "dev": *flagDev})
-
-	case "state":
-		enc.Encode(recoStateJSON())
-
-	case "build":
-		champ := resolveChamp(q.Get("champ"))
-		if champ == nil {
-			w.WriteHeader(404)
-			enc.Encode(map[string]any{"error": "没找到这个英雄"})
-			return
-		}
-		vid, ally, enemy, live, mayhem := session.BuildQueryState(
-			champ.ID, q.Get("variant"), parseIDList(q.Get("ally")), parseIDList(q.Get("enemy")),
-			q.Has("ally"), q.Has("enemy"),
-		)
-		enc.Encode(buildResponse(champ, vid, ally, enemy, live, mayhem))
-
-	case "select": // 记住流派选择
-		champ := resolveChamp(q.Get("champ"))
-		if v := q.Get("variant"); champ != nil && v != "" {
-			session.SelectCurrentModeVariant(champ.ID, v)
-		}
-		enc.Encode(map[string]any{"ok": true})
-
-	case "champs": // 搜索/板凳用的英雄清单
-		out := []map[string]any{}
-		for _, c := range db.Champions {
-			out = append(out, map[string]any{"id": c.ID, "name": c.Name, "title": c.Title, "key": c.Key,
-				"icon": champIcon(c), "tier": c.Tier, "class": c.Class, "wr": c.ARAMWR})
-		}
-		sort.Slice(out, func(a, b int) bool { return out[a]["id"].(int) < out[b]["id"].(int) })
-		enc.Encode(map[string]any{"champs": out})
-
-	case "augs": // 海克斯图鉴(全部启用的强化)
-		out := []map[string]any{}
-		for id, a := range db.Augments {
-			out = append(out, augJSON(id, a, 0))
-		}
-		sort.Slice(out, func(x, y int) bool { return out[x]["id"].(string) < out[y]["id"].(string) })
-		enc.Encode(map[string]any{"augs": out})
-
-	case "dev": // 仅 -dev: 注入选人/局内状态, 用于无客户端时调界面
-		if !*flagDev {
-			w.WriteHeader(403)
-			enc.Encode(map[string]any{"error": "需要 -dev 启动"})
-			return
-		}
-		me, _ := strconv.Atoi(q.Get("me"))
-		var bench []benchChamp
-		for _, id := range parseIDList(q.Get("bench")) {
-			bench = append(bench, benchChamp{ID: id})
-		}
-		rerolls, _ := strconv.Atoi(q.Get("rerolls"))
-		gold, _ := strconv.ParseFloat(q.Get("gold"), 64)
-		var picked []string
-		if p := q.Get("picked"); p != "" {
-			picked = strings.Split(p, ",")
-		}
-		devFakeGame = q.Get("fakegame") != ""
-		session.SetDevState(devSessionUpdate{
-			devHold:   q.Get("off") == "",
-			phase:     q.Get("phase"),
-			gameMode:  q.Get("mode"),
-			myChamp:   me,
-			ally:      parseIDList(q.Get("ally")),
-			enemy:     parseIDList(q.Get("enemy")),
-			bench:     bench,
-			rerolls:   rerolls,
-			myItems:   parseIDList(q.Get("items")),
-			myGold:    gold,
-			liveOK:    q.Get("live") != "",
-			augPicked: picked,
-		})
-		enc.Encode(map[string]any{"ok": true})
-
-	default:
-		w.WriteHeader(404)
-		enc.Encode(map[string]any{"error": "unknown endpoint"})
-	}
 }
 
 func recoStateJSON() map[string]any {

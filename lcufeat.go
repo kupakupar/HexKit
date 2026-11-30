@@ -106,12 +106,7 @@ func lcuAutoSave() {
 
 // ---------- 公共小工具 ----------
 
-func featJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
+func featJSON(w http.ResponseWriter, code int, v any) { writeJSON(w, code, v) }
 
 // featClient 拿 LCU 连接, 失败时直接写 503 并返回 nil
 func featClient(w http.ResponseWriter) (*http.Client, string, string) {
