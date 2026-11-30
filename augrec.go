@@ -30,6 +30,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"hexkit/internal/atomicfile"
 )
 
 //go:embed assets
@@ -157,12 +159,6 @@ func gameWindow() uintptr {
 		hwnd, _, _ = procFindWindowW.Call(uintptr(unsafe.Pointer(cls)), 0)
 	}
 	return hwnd
-}
-
-// gameRect 游戏窗口客户区(屏幕坐标); 找不到就用主屏
-func gameRect() (x, y, w, h int, src string) {
-	x, y, w, h, src, _ = gameRectH()
-	return
 }
 
 // clientRect 窗口客户区的屏幕坐标(调用方需在物理像素上下文)
@@ -1833,8 +1829,7 @@ func handleAug(w http.ResponseWriter, r *http.Request) {
 			augGeoMu.Lock()
 			augGeo = g
 			augGeoMu.Unlock()
-			b, _ := json.MarshalIndent(g, "", "  ")
-			os.WriteFile(augGeoFile(), b, 0o644)
+			_ = atomicfile.WriteJSON(augGeoFile(), g, "  ")
 			logf("aug: 保存校准几何 %+v", g)
 		}
 		js(200, map[string]any{"ok": true, "geo": geo()})

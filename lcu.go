@@ -619,16 +619,6 @@ func wssDial(host, path, user, pass string) (*wsConn, error) {
 	return wsHandshake(c, host, path, user, pass)
 }
 
-func wsDial(rawurl string) (*wsConn, error) {
-	u := strings.TrimPrefix(rawurl, "ws://")
-	host, path, _ := strings.Cut(u, "/")
-	c, err := net.DialTimeout("tcp", host, 3*time.Second)
-	if err != nil {
-		return nil, err
-	}
-	return wsHandshake(c, host, "/"+path, "", "")
-}
-
 func wsHandshake(c net.Conn, host, path, user, pass string) (*wsConn, error) {
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second)) // 握手限时
 	defer c.SetDeadline(time.Time{})

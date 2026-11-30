@@ -29,6 +29,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 const (
@@ -571,9 +573,7 @@ func relicSave(key string, spots []*relicSpot) {
 		l = append(l, relicSaved{s.X, s.Y, s.R, s.Spawn, math.Round(s.FP), math.Round(s.FA)})
 	}
 	all[key] = l
-	if b, err := json.MarshalIndent(all, "", " "); err == nil {
-		_ = os.WriteFile(relicFile(), b, 0o644)
-	}
+	_ = atomicfile.WriteJSON(relicFile(), all, " ")
 }
 
 // ---------- 显示 ----------

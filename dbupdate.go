@@ -21,6 +21,7 @@ import (
 	"time"
 	"unsafe"
 
+	"hexkit/internal/atomicfile"
 	"hexkit/internal/dbgen"
 )
 
@@ -77,8 +78,7 @@ func dbUpdStatusFile() string { return filepath.Join(dataDir(), "dbupdate.json")
 func dbGenLogFile() string    { return filepath.Join(dataDir(), "dbupdate.log") }
 
 func dbUpdSave() {
-	b, _ := json.MarshalIndent(dbUpd.st, "", " ")
-	_ = os.WriteFile(dbUpdStatusFile(), b, 0o644)
+	_ = atomicfile.WriteJSON(dbUpdStatusFile(), dbUpd.st, " ")
 }
 
 // runGenDBChild 子进程入口(main 里 -gen-db 时调用): 更新一次推荐库, 返回退出码 genOK/genFail/genBusy/genLatest

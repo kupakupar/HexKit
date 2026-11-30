@@ -12,7 +12,8 @@ import (
 	"image/png"
 	"log"
 	"math"
-	"os"
+
+	"hexkit/internal/atomicfile"
 )
 
 const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -150,7 +151,7 @@ func main() {
 
 	sec, relocs := buildRsrc(resources)
 	out := buildCOFF(sec, relocs)
-	if err := os.WriteFile("rsrc_windows_amd64.syso", out, 0o644); err != nil {
+	if err := atomicfile.Write("rsrc_windows_amd64.syso", out); err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("OK rsrc_windows_amd64.syso %d 字节(%d 个资源)", len(out), len(resources))

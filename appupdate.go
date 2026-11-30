@@ -30,7 +30,7 @@ import (
 	"time"
 	"unsafe"
 
-	"hexkit/internal/dbgen"
+	"hexkit/internal/atomicfile"
 	"hexkit/internal/dbpub"
 )
 
@@ -72,17 +72,11 @@ var appUpd struct {
 func appUpdFile() string { return filepath.Join(dataDir(), "appupdate.json") }
 
 func appUpdSaveLocked() {
-	b, _ := json.MarshalIndent(appUpd.st, "", " ")
-	_ = dbgen.WriteFileAtomic(appUpdFile(), b)
+	_ = atomicfile.WriteJSON(appUpdFile(), appUpd.st, " ")
 }
 
 func appTrustedKeys() []ed25519.PublicKey {
-	var ks []ed25519.PublicKey
-	for _, s := range appPubKeys {
-		if k, err := dbpub.ParsePublic(s); err == nil {
-			ks = append(ks, k)
-		}
-	}
+	ks, _ := dbpub.ParsePublicKeys(appPubKeys)
 	return ks
 }
 
@@ -351,7 +345,7 @@ func appCheck(manual bool) error {
 		}
 	}
 	path := filepath.Join(dir, p.File)
-	if err := dbgen.WriteFileAtomic(path, exe); err != nil {
+	if err := atomicfile.Write(path, exe); err != nil {
 		appMarkCheckFailed()
 		return err
 	}
@@ -408,7 +402,7 @@ func appApply() {
 	}
 	tx := time.Now().Format("0102150405")
 	newTmp, backup := exe+".new-"+tx, exe+".old-"+tx
-	if err := dbgen.WriteFileAtomic(newTmp, nb); err != nil {
+	if err := atomicfile.Write(newTmp, nb); err != nil {
 		_ = os.Remove(newTmp)
 		fail("程序目录写不进去(权限/空间)", err)
 		return

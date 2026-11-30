@@ -1565,10 +1565,7 @@ func augPatchFlag(id string) string {
 	if a == nil {
 		return ""
 	}
-	cur := db.DDragon
-	if p := strings.Split(cur, "."); len(p) >= 2 {
-		cur = p[0] + "." + p[1]
-	}
+	cur := minorPatch(db.DDragon)
 	switch {
 	case a.Since != "" && a.Since == cur:
 		return "新卡"

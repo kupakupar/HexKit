@@ -9,11 +9,12 @@ package dbgen
 import (
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+
+	"hexkit/internal/atomicfile"
 )
 
 func validateDB(db *outDB) (errs []string, report string) {
@@ -336,5 +337,5 @@ func spearman(ps []tw) float64 {
 
 // writeReport 写 db_report.md(项目根目录, 和 reco_db.json 一起提交)
 func writeReport(report string) {
-	_ = os.WriteFile(filepath.Join(opt.Out, "db_report.md"), []byte(report), 0o644)
+	_ = atomicfile.Write(filepath.Join(opt.Out, "db_report.md"), []byte(report))
 }

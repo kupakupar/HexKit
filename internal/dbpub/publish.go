@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"hexkit/internal/atomicfile"
 	"hexkit/internal/dbgen"
 )
 
@@ -142,7 +143,7 @@ func putFile(path string, b []byte) error {
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, b) && !strings.HasSuffix(path, "manifest.json") {
 		return nil
 	}
-	if err := dbgen.WriteFileAtomic(path, b); err != nil {
+	if err := atomicfile.Write(path, b); err != nil {
 		return err
 	}
 	if err := os.Chmod(path, 0o644); err != nil {
@@ -155,7 +156,7 @@ func putFile(path string, b []byte) error {
 	return nil
 }
 
-var pubFile = regexp.MustCompile(`^(reco_db-[0-9a-f]{12}\.json\.gz|augicons-[0-9a-f]{12}\.zip|.*\.tmp-\d+)$`)
+var pubFile = regexp.MustCompile(`^(reco_db-[0-9a-f]{12}\.json\.gz|augicons-[0-9a-f]{12}\.zip|.*\.tmp-\d+(?:-\d+)?)$`)
 
 // cleanup 删掉不再被引用、且超过 2 天的旧发布文件(正在下载旧 manifest 的客户端还能拿到文件)
 func cleanup(dir string, keep map[string]bool) {

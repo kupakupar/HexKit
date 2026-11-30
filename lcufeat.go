@@ -31,6 +31,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 // ---------- 自动化开关状态(持久化) ----------
@@ -82,11 +84,7 @@ var lcuAutoSaveMu sync.Mutex
 func lcuAutoSave() {
 	lcuAutoSaveMu.Lock()
 	defer lcuAutoSaveMu.Unlock()
-	b, _ := json.MarshalIndent(lcuAutoGet(), "", "  ")
-	tmp := lcuAutoFile() + ".tmp"
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, lcuAutoFile())
-	}
+	_ = atomicfile.WriteJSON(lcuAutoFile(), lcuAutoGet(), "  ")
 }
 
 // ---------- 公共小工具 ----------

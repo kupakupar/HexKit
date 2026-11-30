@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"hexkit/internal/atomicfile"
 	"hexkit/internal/dbgen"
 	"hexkit/internal/dbpub"
 )
@@ -57,22 +58,8 @@ func dbRemoteURLs() []string {
 	}
 }
 
-// dbRemoteURL 返回首选推荐库通道地址
-func dbRemoteURL() string {
-	urls := dbRemoteURLs()
-	if len(urls) == 0 {
-		return ""
-	}
-	return urls[0]
-}
-
 func dbTrustedKeys() []ed25519.PublicKey {
-	var ks []ed25519.PublicKey
-	for _, s := range dbPubKeys {
-		if k, err := dbpub.ParsePublic(s); err == nil {
-			ks = append(ks, k)
-		}
-	}
+	ks, _ := dbpub.ParsePublicKeys(dbPubKeys)
 	return ks
 }
 
@@ -170,7 +157,7 @@ func remoteUpdate(base, dir string, keys []ed25519.PublicKey, logf func(string, 
 		return 1, fmt.Errorf("服务器数据的规则版本 %d 和本程序 %d 不符", p.GenVer, dbgen.GenVersion)
 	}
 	info, _ := json.Marshal(remoteInfo{Checked: time.Now(), Generated: p.Generated, Published: p.Published, AppLatest: p.AppLatest})
-	_ = dbgen.WriteFileAtomic(remoteInfoFile(dir), info)
+	_ = atomicfile.Write(remoteInfoFile(dir), info)
 
 	// 只要比本机已有的(程序内置的、数据目录里正式库和 .prev 中能用的)都新; 一样新或更旧都不换库(防止被旧的发布回滚)。
 	// 数据目录里的库要过和运行时一样的结构检查才算数: 坏库的时间戳不能把更新挡住
@@ -310,7 +297,7 @@ func remoteIcons(base, dir string, p *dbpub.Payload, need map[string]bool) (int,
 		if c, err := png.DecodeConfig(bytes.NewReader(b)); err != nil || c.Width > 512 || c.Height > 512 {
 			return n, fmt.Errorf("图标 %s 不是有效的小图", id)
 		}
-		if err := dbgen.WriteFileAtomic(filepath.Join(iconDir, fn), b); err != nil {
+		if err := atomicfile.Write(filepath.Join(iconDir, fn), b); err != nil {
 			return n, err
 		}
 		n++

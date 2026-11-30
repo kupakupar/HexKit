@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 type styleOther struct {
@@ -73,14 +75,7 @@ func styleLoad() {
 }
 
 func styleSave(puuid string, games []styleGame) {
-	b, err := json.Marshal(styleFileData{puuid, games})
-	if err != nil {
-		return
-	}
-	tmp := styleFile() + ".tmp"
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, styleFile())
-	}
+	_ = atomicfile.WriteJSON(styleFile(), styleFileData{puuid, games}, "")
 }
 
 // styleLoop 客户端在、不在对局里时, 每 30 分钟(或刚打完一局)读一次自己最近的海克斯大乱斗战绩

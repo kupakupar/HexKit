@@ -229,6 +229,9 @@ func TestArchPackageImportDAG(t *testing.T) {
 			if !strings.HasPrefix(path, "hexkit") {
 				continue
 			}
+			if pkgDir == "main" && relSlash == "appupdate.go" && path == "hexkit/internal/dbgen" {
+				t.Errorf("appupdate.go 禁止依赖 hexkit/internal/dbgen（文件写入应使用 internal/atomicfile）")
+			}
 			if strings.HasPrefix(pkgDir, "internal/") {
 				allowed, known := allowedInternalDeps[pkgDir]
 				if !known {
@@ -240,5 +243,37 @@ func TestArchPackageImportDAG(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestArchCanonicalAtomicWrite(t *testing.T) {
+	root := moduleRoot(t)
+	files := walkGoFiles(t, root, false)
+	fset := token.NewFileSet()
+	for _, fp := range files {
+		rel, _ := filepath.Rel(root, fp)
+		relSlash := filepath.ToSlash(rel)
+		if relSlash == "internal/atomicfile/atomicfile.go" {
+			continue
+		}
+		f, err := parser.ParseFile(fset, fp, nil, 0)
+		if err != nil {
+			t.Fatalf("解析 %s 失败: %v", relSlash, err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "os" && sel.Sel.Name == "WriteFile" {
+				pos := fset.Position(call.Pos())
+				t.Errorf("%s:%d 禁止在生产代码直接调用 os.WriteFile，请统一使用 internal/atomicfile", relSlash, pos.Line)
+			}
+			return true
+		})
 	}
 }

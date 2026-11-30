@@ -84,19 +84,37 @@ func ParsePublic(s string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(b), nil
 }
 
-// Sign 生成 manifest.json 内容
-func Sign(priv ed25519.PrivateKey, p *Payload) ([]byte, error) {
-	pb, err := json.Marshal(p)
+// ParsePublicKeys 批量解析 base64 公钥列表，跳过空白条目，遇到无效格式则返回错误。
+func ParsePublicKeys(raw []string) ([]ed25519.PublicKey, error) {
+	var pubs []ed25519.PublicKey
+	for _, s := range raw {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		k, err := ParsePublic(s)
+		if err != nil {
+			return nil, err
+		}
+		pubs = append(pubs, k)
+	}
+	return pubs, nil
+}
+
+func signEnvelope(priv ed25519.PrivateKey, v any) ([]byte, error) {
+	pb, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
 	}
-	env := Envelope{Payload: string(pb), Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(priv, pb)),
-		KeyID: KeyID(priv.Public().(ed25519.PublicKey))}
+	env := Envelope{
+		Payload: string(pb),
+		Sig:     base64.StdEncoding.EncodeToString(ed25519.Sign(priv, pb)),
+		KeyID:   KeyID(priv.Public().(ed25519.PublicKey)),
+	}
 	return json.MarshalIndent(env, "", " ")
 }
 
-// Verify 验签并解析; 任何一把信任的公钥验过即可(轮换钥匙时新旧都内置)
-func Verify(manifest []byte, pubs []ed25519.PublicKey) (*Payload, error) {
+func verifyEnvelope(manifest []byte, pubs []ed25519.PublicKey, failPrefix string) ([]byte, error) {
 	if len(manifest) > MaxManifest {
 		return nil, fmt.Errorf("manifest 过大")
 	}
@@ -108,18 +126,27 @@ func Verify(manifest []byte, pubs []ed25519.PublicKey) (*Payload, error) {
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return nil, fmt.Errorf("manifest 签名格式不对")
 	}
-	ok := false
 	for _, k := range pubs {
 		if len(k) == ed25519.PublicKeySize && ed25519.Verify(k, []byte(env.Payload), sig) {
-			ok = true
-			break
+			return []byte(env.Payload), nil
 		}
 	}
-	if !ok {
-		return nil, fmt.Errorf("manifest 签名校验失败(钥匙 %q)", env.KeyID)
+	return nil, fmt.Errorf("%s签名校验失败(钥匙 %q)", failPrefix, env.KeyID)
+}
+
+// Sign 生成 manifest.json 内容
+func Sign(priv ed25519.PrivateKey, p *Payload) ([]byte, error) {
+	return signEnvelope(priv, p)
+}
+
+// Verify 验签并解析; 任何一把信任的公钥验过即可(轮换钥匙时新旧都内置)
+func Verify(manifest []byte, pubs []ed25519.PublicKey) (*Payload, error) {
+	raw, err := verifyEnvelope(manifest, pubs, "manifest ")
+	if err != nil {
+		return nil, err
 	}
 	var p Payload
-	if err := json.Unmarshal([]byte(env.Payload), &p); err != nil {
+	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, fmt.Errorf("manifest 内容解析失败: %v", err)
 	}
 	if p.Schema != Schema {

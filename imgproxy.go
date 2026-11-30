@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 var imgHTTP = &http.Client{Timeout: 12 * time.Second}
@@ -100,9 +102,7 @@ func fetchCached(host, path string) ([]byte, error) {
 		if anyFile != "" { // 以前版本留下的缓存也补一份不带版本号的
 			if _, serr := os.Stat(anyFile); serr != nil {
 				_ = os.MkdirAll(filepath.Dir(anyFile), 0o755)
-				if os.WriteFile(anyFile+".tmp", b, 0o644) == nil {
-					_ = os.Rename(anyFile+".tmp", anyFile)
-				}
+				_ = atomicfile.WriteNoSync(anyFile, b)
 			}
 		}
 		return b, nil
@@ -118,9 +118,7 @@ func fetchCached(host, path string) ([]byte, error) {
 	}
 	if anyFile != "" {
 		_ = os.MkdirAll(filepath.Dir(anyFile), 0o755)
-		if os.WriteFile(anyFile+".tmp", b, 0o644) == nil {
-			_ = os.Rename(anyFile+".tmp", anyFile)
-		}
+		_ = atomicfile.WriteNoSync(anyFile, b)
 	}
 	return b, nil
 }
@@ -149,10 +147,7 @@ func fetchOrigin(origin, key, file string) ([]byte, error) {
 		return nil, fmt.Errorf("下载失败")
 	}
 	_ = os.MkdirAll(filepath.Dir(file), 0o755)
-	tmp := file + ".tmp"
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, file)
-	}
+	_ = atomicfile.WriteNoSync(file, b)
 	return b, nil
 }
 

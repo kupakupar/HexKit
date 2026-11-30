@@ -23,6 +23,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 //go:embed reco_db.json
@@ -478,8 +480,7 @@ func recoInit() {
 }
 
 func recoSaveVariants() {
-	b, _ := json.Marshal(reco.variant)
-	_ = os.WriteFile(recoVariantFile(), b, 0o644)
+	_ = atomicfile.WriteJSON(recoVariantFile(), reco.variant, "")
 }
 
 // ---------- 小工具 ----------

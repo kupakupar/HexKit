@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"hexkit/internal/atomicfile"
 	"hexkit/internal/dbgen"
 	"hexkit/internal/dbpub"
 )
@@ -120,7 +121,7 @@ func main() {
 		st.LastOK, st.Fails, st.LastErr = time.Now(), 0, ""
 	}
 	b, _ := json.MarshalIndent(st, "", " ")
-	_ = dbgen.WriteFileAtomic(stPath, b)
+	_ = atomicfile.Write(stPath, b)
 	if err != nil {
 		log.Fatalf("失败: %v", err)
 	}
@@ -183,7 +184,7 @@ func signApp(exe, ver, keyFile, out, notes string) error {
 		return err
 	}
 	name := "HexKit-" + ver + ".exe"
-	if err := dbgen.WriteFileAtomic(filepath.Join(out, name), b); err != nil {
+	if err := atomicfile.Write(filepath.Join(out, name), b); err != nil {
 		return err
 	}
 	p := &dbpub.AppPayload{Version: ver, File: name, Size: int64(len(b)), SHA256: dbpub.SumHex(b),
@@ -195,7 +196,7 @@ func signApp(exe, ver, keyFile, out, notes string) error {
 	if _, err := dbpub.VerifyApp(man, []ed25519.PublicKey{priv.Public().(ed25519.PublicKey)}); err != nil {
 		return fmt.Errorf("自检验签失败: %v", err)
 	}
-	if err := dbgen.WriteFileAtomic(filepath.Join(out, "manifest.json"), man); err != nil {
+	if err := atomicfile.Write(filepath.Join(out, "manifest.json"), man); err != nil {
 		return err
 	}
 	fmt.Printf("已签名 %s(%d 字节, sha256 %s…), 输出到 %s\n", name, len(b), p.SHA256[:16], out)
@@ -257,15 +258,9 @@ func genKey(path string) error {
 }
 
 func parsePublicKeys(csv string) ([]ed25519.PublicKey, error) {
-	var pubs []ed25519.PublicKey
-	for _, s := range strings.Split(csv, ",") {
-		if s = strings.TrimSpace(s); s != "" {
-			k, err := dbpub.ParsePublic(s)
-			if err != nil {
-				return nil, err
-			}
-			pubs = append(pubs, k)
-		}
+	pubs, err := dbpub.ParsePublicKeys(strings.Split(csv, ","))
+	if err != nil {
+		return nil, err
 	}
 	if len(pubs) == 0 {
 		return nil, fmt.Errorf("需要 -pubkeys")

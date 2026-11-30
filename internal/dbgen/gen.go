@@ -46,6 +46,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"hexkit/internal/atomicfile"
 )
 
 // GenVersion 生成规则版本: 库的字段含义/估计模型/口径变了就 +1。运行时只加载同版本的外部库
@@ -210,7 +212,7 @@ func fetchH(url string, hdr map[string]string) ([]byte, error) {
 		if len(b) > maxBody {
 			return nil, fmt.Errorf("响应超过 %d MB: %s", maxBody>>20, url)
 		}
-		_ = writeFile(p, b, false)
+		_ = atomicfile.WriteNoSync(p, b)
 		if strings.HasPrefix(url, iesBase) {
 			time.Sleep(150 * time.Millisecond) // 对 iesdev 客气点
 		}
@@ -532,7 +534,7 @@ func Run(o Options) (err error) {
 // (坏的不覆盖上一份好备份) → 临时文件直接改名覆盖正式文件(正式文件任何时刻都在)。
 // 读取方(运行时)遇到坏的正式文件会退回 .prev, 再退回内置库
 func CommitFile(path string, b []byte) error {
-	tmp, err := writeTemp(path, b, true)
+	tmp, err := atomicfile.WriteTemp(path, b, true)
 	if err != nil {
 		return err
 	}
@@ -541,11 +543,11 @@ func CommitFile(path string, b []byte) error {
 		return fmt.Errorf("临时文件回读不一致")
 	}
 	if old, err := os.ReadFile(path); err == nil && dbLooksComplete(old) {
-		if err := writeFile(path+".prev", old, true); err != nil {
+		if err := atomicfile.Write(path+".prev", old); err != nil {
 			log.Printf("备份旧库失败(继续替换): %v", err)
 		}
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := atomicfile.Replace(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("替换失败: %v", err)
 	}
@@ -561,40 +563,6 @@ func dbLooksComplete(b []byte) bool {
 		Items     map[string]json.RawMessage `json:"items"`
 	}
 	return json.Unmarshal(b, &h) == nil && h.Version == 2 && h.GenVer > 0 && len(h.Champions) >= 100 && len(h.Items) >= 100
-}
-
-// WriteFileAtomic 写同目录临时文件、刷盘后改名覆盖(读的人只会看到旧的或完整的新的)
-func WriteFileAtomic(path string, b []byte) error { return writeFile(path, b, true) }
-
-func writeFile(path string, b []byte, sync bool) error {
-	tmp, err := writeTemp(path, b, sync)
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
-}
-
-func writeTemp(path string, b []byte, sync bool) (string, error) {
-	tmp := fmt.Sprintf("%s.tmp-%d", path, os.Getpid())
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-	if err != nil {
-		return "", err
-	}
-	_, werr := f.Write(b)
-	var serr error
-	if sync {
-		serr = f.Sync()
-	}
-	cerr := f.Close()
-	if werr != nil || serr != nil || cerr != nil {
-		_ = os.Remove(tmp)
-		return "", fmt.Errorf("写临时文件失败: %v %v %v", werr, serr, cerr)
-	}
-	return tmp, nil
 }
 
 // pruneCache 删掉太旧的缓存文件(换过几次补丁后不再用的)
@@ -1082,7 +1050,7 @@ func buildAugments(db *outDB) map[string]bool {
 		must(ic.save())
 	}
 	b, _ := json.MarshalIndent(augmap, "", " ")
-	must(writeFile(filepath.Join(opt.Out, "assets", "augmap.json"), b, false))
+	must(atomicfile.WriteNoSync(filepath.Join(opt.Out, "assets", "augmap.json"), b))
 	nOn := 0
 	for _, on := range enabled {
 		if on {
@@ -1168,7 +1136,7 @@ func (a *augIcons) save() error {
 	if err != nil {
 		return err
 	}
-	return writeFile(a.keyFile, b, false)
+	return atomicfile.WriteNoSync(a.keyFile, b)
 }
 
 func (a *augIcons) pruneKeys(keep map[string]bool) bool {
@@ -1205,10 +1173,10 @@ func (a *augIcons) get(id, name string) error {
 		}
 		return err
 	}
-	// 写盘失败就中止整次生成(和以前 must(writeFile) 一样): 不能让后面的清理把还能用的旧图标删掉
+	// 写盘失败就中止整次生成: 不能让后面的清理把还能用的旧图标删掉
 	delete(a.keys, id)
 	must(a.save())
-	must(writeFile(p, b, false))
+	must(atomicfile.WriteNoSync(p, b))
 	a.keys[id] = key
 	must(a.save())
 	return nil
