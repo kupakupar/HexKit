@@ -76,6 +76,27 @@ var relic struct {
 	failLog  int  // 本局记过几次认不出的候选
 	failShot bool // 本局存过认不出时的截图
 	mapN     int  // 地图编号(12 = 嚎哭深渊; 只有它知道两对的比例)
+	saveSeq  uint64
+}
+
+var (
+	relicSaveMu   sync.Mutex
+	relicSavedSeq uint64
+)
+
+type relicSaveReq struct {
+	seq   uint64
+	key   string
+	spots []relicSaved
+}
+
+func relicPrepareSaveLocked(key string, spots []*relicSpot) *relicSaveReq {
+	relic.saveSeq++
+	var l []relicSaved
+	for _, s := range spots {
+		l = append(l, relicSaved{s.X, s.Y, s.R, s.Spawn, math.Round(s.FP), math.Round(s.FA)})
+	}
+	return &relicSaveReq{seq: relic.saveSeq, key: key, spots: l}
 }
 
 type relicFrame struct {
@@ -155,12 +176,28 @@ func relicObserve(img *image.RGBA, offer bool) {
 	if W < 400 || H < 300 || relicGreyFrame(img) {
 		return
 	}
-	relic.Lock()
-	defer relic.Unlock()
 	key := fmt.Sprintf("%dx%d|map%d", W, H, mapN)
-	if relic.game != game || relic.key != key || t+5 < relic.lastT { // 新对局/换分辨率/重连回到更早的时间
+	var preloaded []*relicSpot
+	var preloadedKey string
+	for {
+		relic.Lock()
+		reset := relic.game != game || relic.key != key || t+5 < relic.lastT
+		if !reset || preloadedKey == key {
+			saveReq := relicObserveLocked(img, t, game, mapN, W, H, key, reset, preloaded)
+			relic.Unlock()
+			relicPersist(saveReq)
+			return
+		}
+		relic.Unlock()
+		preloaded = relicNormalize(relicLoad(key), W, mapN)
+		preloadedKey = key
+	}
+}
+
+func relicObserveLocked(img *image.RGBA, t float64, game int64, mapN, W, H int, key string, reset bool, preloaded []*relicSpot) *relicSaveReq {
+	if reset { // 新对局/换分辨率/重连回到更早的时间
 		relic.game, relic.key, relic.w, relic.h, relic.mapN = game, key, W, H, mapN
-		relic.spots = relicNormalize(relicLoad(key), W, mapN)
+		relic.spots = preloaded
 		for _, sp := range relic.spots {
 			sp.cached = true
 		}
@@ -170,6 +207,7 @@ func relicObserve(img *image.RGBA, offer bool) {
 	}
 	relic.lastT = t
 	// 首次刷新前后: 攒帧学位置 / 核对存下来的位置
+	var saveReq *relicSaveReq
 	for _, T := range relicSpawns {
 		if relic.verified[T] {
 			continue
@@ -180,7 +218,9 @@ func relicObserve(img *image.RGBA, offer bool) {
 		case t >= T+3 && t <= T+12 && len(relic.post[T]) < 8:
 			relic.post[T] = append(relic.post[T], relicFrameOf(img))
 		case t > T+12:
-			relicLearn(T, img)
+			if req := relicLearn(T, img); req != nil {
+				saveReq = req
+			}
 			relic.verified[T] = true
 			relic.pre[T], relic.post[T] = nil, nil
 		}
@@ -226,6 +266,7 @@ func relicObserve(img *image.RGBA, offer bool) {
 			s.state, s.absentN = 0, 0
 		}
 	}
+	return saveReq
 }
 
 func relicFrameOf(img *image.RGBA) relicFrame {
@@ -253,11 +294,11 @@ func relicMedian(frames []relicFrame, reg int) []int16 {
 }
 
 // relicLearn 首次刷新 T 之后: 核对已有位置, 对不上(或没有)就从刷新前后的差里找这一对血包
-func relicLearn(T float64, img *image.RGBA) {
+func relicLearn(T float64, img *image.RGBA) *relicSaveReq {
 	pre, post := relic.pre[T], relic.post[T]
 	if len(pre) < 3 || len(post) < 3 {
 		logf("relic: %s 刷新前后截图不够(前 %d 后 %d 帧, 三选一或切出游戏时不截), 这批先用存下来的位置", relicClock(T), len(pre), len(post))
-		return
+		return nil
 	}
 	type cand struct {
 		reg, x, y, r int
@@ -372,9 +413,9 @@ func relicLearn(T float64, img *image.RGBA) {
 			for _, s := range old {
 				s.cached = false
 			}
-			relicSave(relic.key, relic.spots)
+			req := relicPrepareSaveLocked(relic.key, relic.spots)
 			logf("relic: %s 这批血包和存下来的位置对得上", relicClock(T))
-			return
+			return req
 		}
 		if best == nil {
 			conf := 0
@@ -395,14 +436,15 @@ func relicLearn(T float64, img *image.RGBA) {
 					s.cached = false
 				}
 				logf("relic: %s 没单独认出这批血包, 但存下来的位置刷新前后有变化, 继续用", relicClock(T))
-				return
+				return nil
 			}
 		}
 	}
 	if len(best) != 2 {
+		var saveReq *relicSaveReq
 		if len(old) > 0 { // 小地图设置可能改了: 旧位置作废(不显示、不再存)
 			relicDrop(T)
-			relicSaveVerified()
+			saveReq = relicSaveVerified()
 			logf("relic: %s 存下来的血包位置对不上了(小地图缩放/位置改了?), 作废, 下局重学", relicClock(T))
 		} else {
 			logf("relic: %s 没认出这批血包(小地图可能被挡住/缩放太小), 这局这批不显示", relicClock(T))
@@ -411,7 +453,7 @@ func relicLearn(T float64, img *image.RGBA) {
 			relic.failShot = true
 			queueCapture(img, "relicfail")
 		}
-		return
+		return saveReq
 	}
 	// 这一对是远的还是近中间的按几何判断, 不按在哪一批学到的(刚重生的另一对也可能在这时出现)。
 	// 一对血包关于小地图中心对称, 半距 / 中心到角落的距离: 嚎哭深渊远的一对 ≈0.43、近中间一对 ≈0.18(10-17/18 实战截图量得)
@@ -448,7 +490,7 @@ func relicLearn(T float64, img *image.RGBA) {
 		}
 		logf("relic: 按嚎哭深渊的固定比例推出另一对(首次刷新 %s)", relicClock(other))
 	}
-	relicCrossCheck()
+	return relicCrossCheck()
 }
 
 // relicPairSpawn 嚎哭深渊按「半距 / 中心到角」认是哪一对: 远的一对(≈0.43) 2:30 首次刷新, 近中间一对(≈0.18) 1:45
@@ -471,14 +513,14 @@ func relicOther(spawn float64) (float64, float64) {
 }
 
 // relicSaveVerified 只存已经互相印证过的位置(本局新学、还没印证的不存)
-func relicSaveVerified() {
+func relicSaveVerified() *relicSaveReq {
 	var keep []*relicSpot
 	for _, s := range relic.spots {
 		if !s.learned {
 			keep = append(keep, s)
 		}
 	}
-	relicSave(relic.key, keep)
+	return relicPrepareSaveLocked(relic.key, keep)
 }
 
 func relicDrop(T float64) {
@@ -493,7 +535,7 @@ func relicDrop(T float64) {
 
 // relicCrossCheck 两批血包都有了: 两对的中点都应该是地图中心(对称); 对得上才存盘,
 // 对不上说明有一批认错了: 本局新学的都作废(不显示、不存)
-func relicCrossCheck() {
+func relicCrossCheck() *relicSaveReq {
 	mid := map[float64][2]float64{}
 	cnt := map[float64]int{}
 	for _, s := range relic.spots {
@@ -502,7 +544,7 @@ func relicCrossCheck() {
 		cnt[s.Spawn]++
 	}
 	if cnt[relicSpawns[0]] != 2 || cnt[relicSpawns[1]] != 2 {
-		return // 只有一批: 本局先用, 不存
+		return nil // 只有一批: 本局先用, 不存
 	}
 	a, b := mid[relicSpawns[0]], mid[relicSpawns[1]]
 	if d := math.Hypot(a[0]-b[0], a[1]-b[1]); d > math.Max(6, 0.012*float64(relic.h)) {
@@ -514,13 +556,14 @@ func relicCrossCheck() {
 		}
 		relic.spots = keep
 		logf("relic: 两批血包的中心对不上(差 %.0f 像素), 本局新学的位置作废", d)
-		return
+		return nil
 	}
 	for _, s := range relic.spots {
 		s.learned, s.cached = false, false
 	}
-	relicSave(relic.key, relic.spots)
+	req := relicPrepareSaveLocked(relic.key, relic.spots)
 	logf("relic: 两批血包互相印证, 位置已保存")
+	return req
 }
 
 func relicGridAt(g relicGrid, v []int16, x, y int) int {
@@ -558,19 +601,25 @@ func relicLoad(key string) []*relicSpot {
 	return out
 }
 
-func relicSave(key string, spots []*relicSpot) {
+func relicPersist(req *relicSaveReq) {
+	if req == nil {
+		return
+	}
+	relicSaveMu.Lock()
+	defer relicSaveMu.Unlock()
+	if req.seq <= relicSavedSeq {
+		return
+	}
 	all := map[string][]relicSaved{}
 	if b, err := os.ReadFile(relicFile()); err == nil {
 		if json.Unmarshal(b, &all) != nil || all == nil { // 坏文件/内容是 null: 重新开始
 			all = map[string][]relicSaved{}
 		}
 	}
-	var l []relicSaved
-	for _, s := range spots {
-		l = append(l, relicSaved{s.X, s.Y, s.R, s.Spawn, math.Round(s.FP), math.Round(s.FA)})
+	all[req.key] = req.spots
+	if err := atomicfile.WriteJSON(relicFile(), all, " "); err == nil {
+		relicSavedSeq = req.seq
 	}
-	all[key] = l
-	_ = atomicfile.WriteJSON(relicFile(), all, " ")
 }
 
 // ---------- 显示 ----------

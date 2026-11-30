@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -246,6 +247,46 @@ func TestArchPackageImportDAG(t *testing.T) {
 	}
 }
 
+func checkCanonicalAtomicWrite(fset *token.FileSet, relSlash string, f *ast.File) []string {
+	if relSlash == "internal/atomicfile/atomicfile.go" {
+		return nil
+	}
+	osAliases := map[string]bool{}
+	var errs []string
+	for _, imp := range f.Imports {
+		if imp.Path.Value != `"os"` {
+			continue
+		}
+		if imp.Name == nil {
+			osAliases["os"] = true
+			continue
+		}
+		switch imp.Name.Name {
+		case "_":
+		case ".":
+			pos := fset.Position(imp.Pos())
+			errs = append(errs, fmt.Sprintf("%s:%d 禁止 dot-import \"os\"", relSlash, pos.Line))
+		default:
+			osAliases[imp.Name.Name] = true
+		}
+	}
+	if len(osAliases) == 0 {
+		return errs
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "WriteFile" {
+			return true
+		}
+		if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Obj == nil && osAliases[pkg.Name] {
+			pos := fset.Position(sel.Pos())
+			errs = append(errs, fmt.Sprintf("%s:%d 禁止在生产代码直接调用或逃逸引用 os.WriteFile，请统一使用 internal/atomicfile", relSlash, pos.Line))
+		}
+		return true
+	})
+	return errs
+}
+
 func TestArchCanonicalAtomicWrite(t *testing.T) {
 	root := moduleRoot(t)
 	files := walkGoFiles(t, root, false)
@@ -253,33 +294,37 @@ func TestArchCanonicalAtomicWrite(t *testing.T) {
 	for _, fp := range files {
 		rel, _ := filepath.Rel(root, fp)
 		relSlash := filepath.ToSlash(rel)
-		if relSlash == "internal/atomicfile/atomicfile.go" {
-			continue
+		f, err := parser.ParseFile(fset, fp, nil, parser.ImportsOnly)
+		if err == nil {
+			f, err = parser.ParseFile(fset, fp, nil, 0)
 		}
-		f, err := parser.ParseFile(fset, fp, nil, 0)
 		if err != nil {
 			t.Fatalf("解析 %s 失败: %v", relSlash, err)
 		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "os" && sel.Sel.Name == "WriteFile" {
-				pos := fset.Position(call.Pos())
-				t.Errorf("%s:%d 禁止在生产代码直接调用 os.WriteFile，请统一使用 internal/atomicfile", relSlash, pos.Line)
-			}
-			return true
-		})
+		for _, msg := range checkCanonicalAtomicWrite(fset, relSlash, f) {
+			t.Error(msg)
+		}
 	}
 }
 
-func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
-	root := moduleRoot(t)
+func dbgenRootIdent(e ast.Expr) *ast.Ident {
+	for {
+		switch x := e.(type) {
+		case *ast.ParenExpr:
+			e = x.X
+		case *ast.IndexExpr:
+			e = x.X
+		case *ast.SliceExpr:
+			e = x.X
+		case *ast.Ident:
+			return x
+		default:
+			return nil
+		}
+	}
+}
+
+func checkDBGenNoMutableRunGlobals(fset *token.FileSet, relSlash string, f *ast.File) []string {
 	allowedVars := map[string]bool{
 		// 哨兵错误
 		"errBlocked": true, "errAramggAPI": true, "errArammetaBlocked": true,
@@ -292,6 +337,79 @@ func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
 		"champTierCut": true, "tagMap": true, "statMap": true,
 		"descKW": true, "variantTagCN": true,
 	}
+	readonlyTables := map[string]bool{
+		"champTierCut": true, "tagMap": true, "statMap": true,
+		"descKW": true, "variantTagCN": true,
+	}
+	var errs []string
+	pkgSpecs := map[any]bool{}
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			pkgSpecs[vs] = true
+			for _, id := range vs.Names {
+				if !allowedVars[id.Name] {
+					pos := fset.Position(id.Pos())
+					errs = append(errs, fmt.Sprintf("%s:%d 禁止在 internal/dbgen 新增包级变量 %q（运行状态应放进 generator 结构体）", relSlash, pos.Line, id.Name))
+				}
+			}
+		}
+	}
+	isPkgTable := func(id *ast.Ident) bool {
+		if id == nil || !readonlyTables[id.Name] {
+			return false
+		}
+		return id.Obj == nil || pkgSpecs[id.Obj.Decl]
+	}
+	for _, decl := range f.Decls {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || fd.Body == nil {
+			continue
+		}
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for _, lhs := range x.Lhs {
+					if id := dbgenRootIdent(lhs); isPkgTable(id) {
+						pos := fset.Position(x.Pos())
+						errs = append(errs, fmt.Sprintf("%s:%d 禁止写入只读查找表 %s", relSlash, pos.Line, id.Name))
+					}
+				}
+			case *ast.IncDecStmt:
+				if id := dbgenRootIdent(x.X); isPkgTable(id) {
+					pos := fset.Position(x.Pos())
+					errs = append(errs, fmt.Sprintf("%s:%d 禁止修改只读查找表 %s", relSlash, pos.Line, id.Name))
+				}
+			case *ast.CallExpr:
+				if fn, ok := x.Fun.(*ast.Ident); ok && fn.Name == "delete" && fn.Obj == nil && len(x.Args) > 0 {
+					if id := dbgenRootIdent(x.Args[0]); isPkgTable(id) {
+						pos := fset.Position(x.Pos())
+						errs = append(errs, fmt.Sprintf("%s:%d 禁止 delete 只读查找表 %s", relSlash, pos.Line, id.Name))
+					}
+				}
+			case *ast.UnaryExpr:
+				if x.Op == token.AND {
+					if id := dbgenRootIdent(x.X); isPkgTable(id) {
+						pos := fset.Position(x.Pos())
+						errs = append(errs, fmt.Sprintf("%s:%d 禁止取只读查找表地址 %s", relSlash, pos.Line, id.Name))
+					}
+				}
+			}
+			return true
+		})
+	}
+	return errs
+}
+
+func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
+	root := moduleRoot(t)
 	files := walkGoFiles(t, filepath.Join(root, "internal", "dbgen"), false)
 	fset := token.NewFileSet()
 	for _, fp := range files {
@@ -301,36 +419,117 @@ func TestArchDBGenNoMutableRunGlobals(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析 %s 失败: %v", relSlash, err)
 		}
-		for _, decl := range f.Decls {
-			gd, ok := decl.(*ast.GenDecl)
-			if !ok || gd.Tok != token.VAR {
-				continue
-			}
+		for _, msg := range checkDBGenNoMutableRunGlobals(fset, relSlash, f) {
+			t.Error(msg)
+		}
+	}
+}
+
+func checkStateOwnership(fset *token.FileSet, relSlash string, f *ast.File) []string {
+	owners := map[string]string{
+		"lcuAuto":  "lcufeat.go",
+		"relic":    "relic.go",
+		"augState": "augrec.go",
+	}
+	var errs []string
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		switch gd.Tok {
+		case token.VAR:
 			for _, spec := range gd.Specs {
 				vs, ok := spec.(*ast.ValueSpec)
 				if !ok {
 					continue
 				}
 				for _, id := range vs.Names {
-					if !allowedVars[id.Name] {
+					if id.Name == "reco" {
 						pos := fset.Position(id.Pos())
-						t.Errorf("%s:%d 禁止在 internal/dbgen 新增包级变量 %q（运行状态应放进 generator 结构体）", relSlash, pos.Line, id.Name)
+						errs = append(errs, fmt.Sprintf("%s:%d 禁止声明已移除的包级状态变量 reco", relSlash, pos.Line))
+					}
+				}
+			}
+		case token.TYPE:
+			if relSlash != "session.go" {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok || ts.Name.Name != "matchSession" {
+					continue
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				for _, fld := range st.Fields.List {
+					for _, nm := range fld.Names {
+						if ast.IsExported(nm.Name) {
+							pos := fset.Position(nm.Pos())
+							errs = append(errs, fmt.Sprintf("%s:%d matchSession 不允许暴露导出字段 %s", relSlash, pos.Line, nm.Name))
+						}
 					}
 				}
 			}
 		}
 	}
+	skip := map[*ast.Ident]bool{}
+	allowedSession := map[*ast.Ident]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			skip[x.Sel] = true
+			if relSlash != "session.go" {
+				if recv, ok := x.X.(*ast.Ident); ok && recv.Name == "session" && recv.Obj == nil && ast.IsExported(x.Sel.Name) {
+					allowedSession[recv] = true
+				}
+			}
+		case *ast.KeyValueExpr:
+			if k, ok := x.Key.(*ast.Ident); ok {
+				skip[k] = true
+			}
+		case *ast.Field:
+			for _, name := range x.Names {
+				skip[name] = true
+			}
+		case *ast.FuncDecl:
+			if x.Recv != nil {
+				skip[x.Name] = true
+			}
+		case *ast.LabeledStmt:
+			skip[x.Label] = true
+		case *ast.BranchStmt:
+			if x.Label != nil {
+				skip[x.Label] = true
+			}
+		case *ast.Ident:
+			if skip[x] {
+				return true
+			}
+			if x.Name == "reco" && x.Obj == nil {
+				pos := fset.Position(x.Pos())
+				errs = append(errs, fmt.Sprintf("%s:%d 禁止引用已淘汰全局状态 reco", relSlash, pos.Line))
+			}
+			if x.Name == "session" && relSlash != "session.go" && x.Obj == nil && !allowedSession[x] {
+				pos := fset.Position(x.Pos())
+				errs = append(errs, fmt.Sprintf("%s:%d 禁止跨文件访问私有成员或别名逃逸 session（仅允许直接调用其导出方法）", relSlash, pos.Line))
+			}
+			if owner, bounded := owners[x.Name]; bounded && relSlash != owner && x.Obj == nil {
+				pos := fset.Position(x.Pos())
+				errs = append(errs, fmt.Sprintf("%s:%d 状态变量 %s 归属 %s，禁止跨文件直接访问", relSlash, pos.Line, x.Name, owner))
+			}
+		}
+		return true
+	})
+	return errs
 }
 
 func TestArchStateOwnership(t *testing.T) {
 	root := moduleRoot(t)
 	files := walkGoFiles(t, root, false)
 	fset := token.NewFileSet()
-	owners := map[string]string{
-		"lcuAuto":  "lcufeat.go",
-		"relic":    "relic.go",
-		"augState": "augrec.go",
-	}
 	for _, fp := range files {
 		rel, _ := filepath.Rel(root, fp)
 		relSlash := filepath.ToSlash(rel)
@@ -341,57 +540,48 @@ func TestArchStateOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatalf("解析 %s 失败: %v", relSlash, err)
 		}
-		for _, decl := range f.Decls {
-			gd, ok := decl.(*ast.GenDecl)
-			if !ok || gd.Tok != token.VAR {
-				continue
-			}
-			for _, spec := range gd.Specs {
-				vs, ok := spec.(*ast.ValueSpec)
-				if !ok {
-					continue
-				}
-				for _, id := range vs.Names {
-					if id.Name == "reco" {
-						pos := fset.Position(id.Pos())
-						t.Errorf("%s:%d 禁止声明已移除的包级状态变量 reco", relSlash, pos.Line)
-					}
-				}
-			}
+		for _, msg := range checkStateOwnership(fset, relSlash, f) {
+			t.Error(msg)
 		}
-		skip := map[*ast.Ident]bool{}
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.SelectorExpr:
-				skip[x.Sel] = true
-				if relSlash != "session.go" {
-					if recv, ok := x.X.(*ast.Ident); ok && recv.Name == "session" && recv.Obj == nil && !ast.IsExported(x.Sel.Name) {
-						pos := fset.Position(x.Pos())
-						t.Errorf("%s:%d 禁止跨文件访问 session.%s（仅允许调用 session 导出方法）", relSlash, pos.Line, x.Sel.Name)
-					}
-				}
-			case *ast.KeyValueExpr:
-				if k, ok := x.Key.(*ast.Ident); ok {
-					skip[k] = true
-				}
-			case *ast.Field:
-				for _, name := range x.Names {
-					skip[name] = true
-				}
-			case *ast.Ident:
-				if skip[x] {
-					return true
-				}
-				if x.Name == "reco" && x.Obj == nil {
-					pos := fset.Position(x.Pos())
-					t.Errorf("%s:%d 禁止引用已淘汰全局状态 reco", relSlash, pos.Line)
-				}
-				if owner, bounded := owners[x.Name]; bounded && relSlash != owner && x.Obj == nil {
-					pos := fset.Position(x.Pos())
-					t.Errorf("%s:%d 状态变量 %s 归属 %s，禁止跨文件直接访问", relSlash, pos.Line, x.Name, owner)
-				}
-			}
-			return true
-		})
+	}
+}
+
+func TestArchGuardsRejectBypasses(t *testing.T) {
+	fset := token.NewFileSet()
+	parse := func(src string) *ast.File {
+		t.Helper()
+		f, err := parser.ParseFile(fset, "bad.go", src, 0)
+		if err != nil {
+			t.Fatalf("解析反例失败: %v", err)
+		}
+		return f
+	}
+	for name, src := range map[string]string{
+		"os_alias_call": `package main; import fs "os"; func f() { _ = fs.WriteFile("a", nil, 0644) }`,
+		"os_func_value": `package main; import "os"; var wf = os.WriteFile`,
+	} {
+		if errs := checkCanonicalAtomicWrite(fset, "other.go", parse(src)); len(errs) == 0 {
+			t.Errorf("checkCanonicalAtomicWrite 未拦截反例 %s", name)
+		}
+	}
+	for name, src := range map[string]string{
+		"alias_addr":   `package main; func f() { a := &session; _ = a }`,
+		"alias_val":    `package main; func f() { a := session; _ = a }`,
+		"private_fld":  `package main; func f() { session.st.myChamp = 1 }`,
+		"set_for_test": `package main; func f() { session.setForTest(nil) }`,
+		"owner_alias":  `package main; func f() { p := &lcuAuto; _ = p }`,
+	} {
+		if errs := checkStateOwnership(fset, "other.go", parse(src)); len(errs) == 0 {
+			t.Errorf("checkStateOwnership 未拦截反例 %s", name)
+		}
+	}
+	for name, src := range map[string]string{
+		"write_map": `package dbgen; func f() { tagMap["x"] = "y" }`,
+		"del_map":   `package dbgen; func f() { delete(tagMap, "x") }`,
+		"addr_slice": `package dbgen; func f() { _ = &champTierCut[0] }`,
+	} {
+		if errs := checkDBGenNoMutableRunGlobals(fset, "internal/dbgen/bad.go", parse(src)); len(errs) == 0 {
+			t.Errorf("checkDBGenNoMutableRunGlobals 未拦截反例 %s", name)
+		}
 	}
 }

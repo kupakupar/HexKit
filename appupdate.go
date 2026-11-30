@@ -76,8 +76,7 @@ func appUpdSaveLocked() {
 }
 
 func appTrustedKeys() []ed25519.PublicKey {
-	ks, _ := dbpub.ParsePublicKeys(appPubKeys)
-	return ks
+	return parseTrustedKeys("appupdate", appPubKeys)
 }
 
 func appRemoteURL() string {

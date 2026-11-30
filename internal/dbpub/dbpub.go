@@ -84,19 +84,30 @@ func ParsePublic(s string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(b), nil
 }
 
-// ParsePublicKeys 批量解析 base64 公钥列表，跳过空白条目，遇到无效格式则返回错误。
-func ParsePublicKeys(raw []string) ([]ed25519.PublicKey, error) {
+// ParseValidPublicKeys 逐条解析 base64 公钥列表，跳过空白条目，保留有效公钥并返回所有无效条目错误。
+func ParseValidPublicKeys(raw []string) ([]ed25519.PublicKey, []error) {
 	var pubs []ed25519.PublicKey
-	for _, s := range raw {
+	var errs []error
+	for i, s := range raw {
 		s = strings.TrimSpace(s)
 		if s == "" {
 			continue
 		}
 		k, err := ParsePublic(s)
 		if err != nil {
-			return nil, err
+			errs = append(errs, fmt.Errorf("第 %d 条: %w", i+1, err))
+			continue
 		}
 		pubs = append(pubs, k)
+	}
+	return pubs, errs
+}
+
+// ParsePublicKeys 严格解析 base64 公钥列表，跳过空白条目，任一条目无效即返回错误（用于发布端校验）。
+func ParsePublicKeys(raw []string) ([]ed25519.PublicKey, error) {
+	pubs, errs := ParseValidPublicKeys(raw)
+	if len(errs) > 0 {
+		return nil, errs[0]
 	}
 	return pubs, nil
 }

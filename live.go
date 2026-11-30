@@ -218,7 +218,7 @@ func liveWatchLoop() {
 	var failSince time.Time
 	failLogged := false
 	for {
-		hold, lcuIn, liveOK, last := session.LivePollPrecheck()
+		hold, lcuIn, liveOK := session.LivePollPrecheck()
 		if liveOK { // 局内每秒一次(实时出装要跟上金币/装备变化)
 			time.Sleep(time.Second)
 		} else {
@@ -250,105 +250,116 @@ func liveWatchLoop() {
 		}
 		miss = 0
 		failSince, failLogged = time.Time{}, false
-		team, mine := myTeamOf(g, last)
-		if !okLogged {
-			okLogged = true
-			sample := ""
-			if len(g.AllPlayers) > 0 {
-				p := g.AllPlayers[0]
-				sample = fmt.Sprintf("championName=%q raw=%q riotId=%q summonerName=%q team=%q",
-					p.ChampionName, p.RawChampionName, p.RiotID, p.SummonerName, p.Team)
-			}
-			ids := []int{}
-			for i := range g.AllPlayers {
-				ids = append(ids, liveChampID(&g.AllPlayers[i]))
-			}
-			logf("live: 局内接口可用 mode=%q 玩家=%d 我=%q/%q 我方队伍=%q 我的英雄=%d 识别英雄=%v 样本{%s}",
-				g.GameData.GameMode, len(g.AllPlayers), g.ActivePlayer.RiotID, g.ActivePlayer.SummonerName, team, mine, ids, sample)
-			logf("live: activePlayer 字段 [%s]", liveActiveKeys())
+		applyLivePollSample(g, &okLogged, &itemsLogged)
+	}
+}
+
+func applyLivePollSample(g *liveGameData, okLogged *bool, itemsLogged *string) {
+	if g == nil || session.IsDevHold() {
+		return
+	}
+	// 休眠完成后再读最新英雄 ID，避免在等响应期间 LCU 更新后用旧英雄误认自己。
+	last := session.MyChamp()
+	team, mine := myTeamOf(g, last)
+	if okLogged != nil && !*okLogged {
+		*okLogged = true
+		sample := ""
+		if len(g.AllPlayers) > 0 {
+			p := g.AllPlayers[0]
+			sample = fmt.Sprintf("championName=%q raw=%q riotId=%q summonerName=%q team=%q",
+				p.ChampionName, p.RawChampionName, p.RiotID, p.SummonerName, p.Team)
 		}
-		// 自己的装备: 同队且英雄对得上的那个玩家(认不出自己时不能当成「什么都没买」)
-		var myItems []int
-		meFound, myDead := false, false
+		ids := []int{}
 		for i := range g.AllPlayers {
-			p := &g.AllPlayers[i]
-			if (team == "" || p.Team == team) && mine > 0 && liveChampID(p) == mine {
-				meFound, myDead = true, p.IsDead
-				for _, it := range p.Items {
-					if it.ItemID > 0 && it.Slot < 6 { // 只要 6 个背包格(出装计划要算剩几格), 饰品格不算
-						myItems = append(myItems, it.ItemID)
-					}
-				}
-				break
-			}
+			ids = append(ids, liveChampID(&g.AllPlayers[i]))
 		}
-		if sig := fmt.Sprint(meFound, myItems); sig != itemsLogged {
-			itemsLogged = sig
+		logf("live: 局内接口可用 mode=%q 玩家=%d 我=%q/%q 我方队伍=%q 我的英雄=%d 识别英雄=%v 样本{%s}",
+			g.GameData.GameMode, len(g.AllPlayers), g.ActivePlayer.RiotID, g.ActivePlayer.SummonerName, team, mine, ids, sample)
+		logf("live: activePlayer 字段 [%s]", liveActiveKeys())
+	}
+	// 自己的装备: 同队且英雄对得上的那个玩家(认不出自己时不能当成「什么都没买」)
+	var myItems []int
+	meFound, myDead := false, false
+	for i := range g.AllPlayers {
+		p := &g.AllPlayers[i]
+		if (team == "" || p.Team == team) && mine > 0 && liveChampID(p) == mine {
+			meFound, myDead = true, p.IsDead
+			for _, it := range p.Items {
+				if it.ItemID > 0 && it.Slot < 6 { // 只要 6 个背包格(出装计划要算剩几格), 饰品格不算
+					myItems = append(myItems, it.ItemID)
+				}
+			}
+			break
+		}
+	}
+	if itemsLogged != nil {
+		if sig := fmt.Sprint(meFound, myItems); sig != *itemsLogged {
+			*itemsLogged = sig
 			if meFound {
 				logf("live: 我的装备 %v 金币 %.0f", myItems, g.ActivePlayer.CurrentGold)
 			} else {
 				logf("live: 局内数据里没认出自己(英雄 %d, 队伍 %q), 暂停装备识别", mine, team)
 			}
 		}
-		var ally, enemy []int
-		var allies, enemies []*livePlayer
-		myDeaths, sumDeaths := 0, 0
-		for i := range g.AllPlayers {
-			p := &g.AllPlayers[i]
-			sumDeaths += p.Scores.Deaths
-			if (team == "" || p.Team == team) && mine > 0 && liveChampID(p) == mine {
-				myDeaths = p.Scores.Deaths
-			}
-		}
-		for i := range g.AllPlayers {
-			p := &g.AllPlayers[i]
-			id := liveChampID(p)
-			if team != "" && p.Team == team {
-				if id > 0 && id != mine {
-					ally = append(ally, id)
-					allies = append(allies, p)
-				}
-			} else if team != "" {
-				if id > 0 {
-					enemy = append(enemy, id)
-				}
-				enemies = append(enemies, p)
-			}
-		}
-		st := g.ActivePlayer.ChampionStats
-		boost, reasons, dmgDone, threat := analyzeLive(champByID(mine), allies, enemies, st.MaxHealth, st.Armor, st.MagicResist)
-		var abil [4]string
-		for k, key := range []string{"Q", "W", "E", "R"} {
-			abil[k] = strings.TrimSpace(g.ActivePlayer.Abilities[key].DisplayName)
-		}
-		var avgDeaths float64
-		hasAvg := len(g.AllPlayers) > 0
-		if hasAvg {
-			avgDeaths = float64(sumDeaths) / float64(len(g.AllPlayers))
-		}
-		session.ApplyLive(liveSessionUpdate{
-			gameMode:    g.GameData.GameMode,
-			teamOK:      team != "",
-			mine:        mine,
-			ally:        ally,
-			enemy:       enemy,
-			boost:       boost,
-			reasons:     reasons,
-			dmgDone:     dmgDone,
-			threat:      threat,
-			myDeaths:    myDeaths,
-			avgDeaths:   avgDeaths,
-			hasAvgDeath: hasAvg,
-			myItems:     myItems,
-			myItemsOK:   meFound,
-			myDead:      myDead,
-			myGold:      g.ActivePlayer.CurrentGold,
-			myLevel:     g.ActivePlayer.Level,
-			myAbil:      abil,
-			gameTime:    g.GameData.GameTime,
-			mapNumber:   g.GameData.MapNumber,
-		})
 	}
+	var ally, enemy []int
+	var allies, enemies []*livePlayer
+	myDeaths, sumDeaths := 0, 0
+	for i := range g.AllPlayers {
+		p := &g.AllPlayers[i]
+		sumDeaths += p.Scores.Deaths
+		if (team == "" || p.Team == team) && mine > 0 && liveChampID(p) == mine {
+			myDeaths = p.Scores.Deaths
+		}
+	}
+	for i := range g.AllPlayers {
+		p := &g.AllPlayers[i]
+		id := liveChampID(p)
+		if team != "" && p.Team == team {
+			if id > 0 && id != mine {
+				ally = append(ally, id)
+				allies = append(allies, p)
+			}
+		} else if team != "" {
+			if id > 0 {
+				enemy = append(enemy, id)
+			}
+			enemies = append(enemies, p)
+		}
+	}
+	st := g.ActivePlayer.ChampionStats
+	boost, reasons, dmgDone, threat := analyzeLive(champByID(mine), allies, enemies, st.MaxHealth, st.Armor, st.MagicResist)
+	var abil [4]string
+	for k, key := range []string{"Q", "W", "E", "R"} {
+		abil[k] = strings.TrimSpace(g.ActivePlayer.Abilities[key].DisplayName)
+	}
+	var avgDeaths float64
+	hasAvg := len(g.AllPlayers) > 0
+	if hasAvg {
+		avgDeaths = float64(sumDeaths) / float64(len(g.AllPlayers))
+	}
+	session.ApplyLive(liveSessionUpdate{
+		gameMode:    g.GameData.GameMode,
+		teamOK:      team != "",
+		mine:        mine,
+		ally:        ally,
+		enemy:       enemy,
+		boost:       boost,
+		reasons:     reasons,
+		dmgDone:     dmgDone,
+		threat:      threat,
+		myDeaths:    myDeaths,
+		avgDeaths:   avgDeaths,
+		hasAvgDeath: hasAvg,
+		myItems:     myItems,
+		myItemsOK:   meFound,
+		myDead:      myDead,
+		myGold:      g.ActivePlayer.CurrentGold,
+		myLevel:     g.ActivePlayer.Level,
+		myAbil:      abil,
+		gameTime:    g.GameData.GameTime,
+		mapNumber:   g.GameData.MapNumber,
+	})
 }
 
 // analyzeLive 局内实时情况 → 出装加权与理由。按玩家实际的买装思路(TASK.md 3l):

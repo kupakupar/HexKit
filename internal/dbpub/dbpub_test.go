@@ -40,6 +40,10 @@ func TestKeyParsingAndEnvelopeSignVerify(t *testing.T) {
 	if _, err := ParsePublicKeys([]string{pubB64, "not-base64!"}); err == nil {
 		t.Fatal("包含无效公钥时 ParsePublicKeys 应报错")
 	}
+	valid, errs := ParseValidPublicKeys([]string{"", pubB64, "not-base64!"})
+	if len(valid) != 1 || len(errs) != 1 {
+		t.Fatalf("ParseValidPublicKeys 应保留有效公钥并收集错误: valid=%d errs=%v", len(valid), errs)
+	}
 
 	p := &Payload{
 		Schema:    Schema,

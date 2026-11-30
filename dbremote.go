@@ -58,9 +58,16 @@ func dbRemoteURLs() []string {
 	}
 }
 
-func dbTrustedKeys() []ed25519.PublicKey {
-	ks, _ := dbpub.ParsePublicKeys(dbPubKeys)
+func parseTrustedKeys(scope string, raw []string) []ed25519.PublicKey {
+	ks, errs := dbpub.ParseValidPublicKeys(raw)
+	for _, err := range errs {
+		logf("%s: 忽略无效发布公钥: %v", scope, err)
+	}
 	return ks
+}
+
+func dbTrustedKeys() []ed25519.PublicKey {
+	return parseTrustedKeys("dbupdate", dbPubKeys)
 }
 
 var (

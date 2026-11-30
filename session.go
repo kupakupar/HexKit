@@ -120,6 +120,18 @@ func (s *matchSession) busyLocked() bool {
 	return s.st.inGame || s.st.liveOK
 }
 
+func cloneReasons(rs []recoReason) []recoReason {
+	if rs == nil {
+		return nil
+	}
+	out := make([]recoReason, len(rs))
+	for i, r := range rs {
+		r.Tags = slices.Clone(r.Tags)
+		out[i] = r
+	}
+	return out
+}
+
 // Snapshot 返回当前会话完整深拷贝快照。
 func (s *matchSession) Snapshot() sessionSnap {
 	s.mu.Lock()
@@ -148,7 +160,7 @@ func (s *matchSession) Snapshot() sessionSnap {
 		Variant:     maps.Clone(s.st.variant),
 		LCUErr:      s.st.lcuErr,
 		LiveBoost:   maps.Clone(s.st.liveBoost),
-		LiveReasons: slices.Clone(s.st.liveReasons),
+		LiveReasons: cloneReasons(s.st.liveReasons),
 		LiveDmg:     s.st.liveDmg,
 		MyDeaths:    s.st.myDeaths,
 		LiveThreat:  threat,
@@ -280,10 +292,10 @@ func (s *matchSession) IsDevHold() bool {
 	return s.st.devHold
 }
 
-func (s *matchSession) LivePollPrecheck() (devHold, lcuInGame, liveOK bool, myChamp int) {
+func (s *matchSession) LivePollPrecheck() (devHold, lcuInGame, liveOK bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.st.devHold, s.st.lcuInGame, s.st.liveOK, s.st.myChamp
+	return s.st.devHold, s.st.lcuInGame, s.st.liveOK
 }
 
 func (s *matchSession) AugWatchContext() (inGame, mayhem, liveOK bool, myChamp int) {
@@ -361,7 +373,7 @@ func (s *matchSession) PentaOverlayContext() (game int64, myChamp int, vid strin
 func (s *matchSession) LiveBonusCopy() (map[string]float64, []recoReason) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return maps.Clone(s.st.liveBoost), slices.Clone(s.st.liveReasons)
+	return maps.Clone(s.st.liveBoost), cloneReasons(s.st.liveReasons)
 }
 
 func (s *matchSession) BuildQueryState(champID int, explicitVID string, overrideAlly, overrideEnemy []int, hasAlly, hasEnemy bool) (vid string, ally, enemy []int, live, mayhem bool) {
@@ -587,7 +599,7 @@ func (s *matchSession) ApplyLive(u liveSessionUpdate) {
 		threat = &t
 	}
 	s.st.liveBoost = maps.Clone(u.boost)
-	s.st.liveReasons = slices.Clone(u.reasons)
+	s.st.liveReasons = cloneReasons(u.reasons)
 	s.st.liveDmg = u.dmgDone
 	s.st.liveThreat = threat
 	s.st.myDeaths = u.myDeaths
