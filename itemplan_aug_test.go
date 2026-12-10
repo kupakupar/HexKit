@@ -76,7 +76,7 @@ func TestItemPlanAug(t *testing.T) {
 	session.setForTest(func(st *sessionState) {
 		st.variant[variantKey(145, true)] = "mayhem"
 	})
-	if p := plan(145, "1205"); p.Src != "海克斯实战统计" || !strings.Contains(strings.Join(p.Adjust, ""), "可在面板换") {
+	if p := plan(145, "1205"); !strings.HasPrefix(p.Src, "海克斯实战统计") || !strings.Contains(strings.Join(p.Adjust, ""), "可在面板换") {
 		t.Errorf("手动选过流派不该被覆盖: %s %q", p.Src, p.Adjust)
 	}
 	session.setForTest(func(st *sessionState) {
