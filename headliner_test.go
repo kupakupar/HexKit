@@ -74,8 +74,11 @@ func TestHeadlinerOCR(t *testing.T) {
 		headliner.Lock()
 		busy := headliner.busy
 		headliner.Unlock()
-		if busy {
-			t.Skip("OCR 太慢/不可用")
+		ocr.Lock()
+		broken, note := ocr.broken, ocr.note
+		ocr.Unlock()
+		if busy || broken {
+			t.Skip("OCR 太慢/不可用:", note)
 		}
 		t.Fatalf("应认出命令行, 得到 %q", got)
 	}

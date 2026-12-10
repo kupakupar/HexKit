@@ -10,6 +10,10 @@ on:
         description: '忽略 -min-age 强制生成'
         type: boolean
         default: true
+      refresh:
+        description: '忽略 HTTP 缓存强制重拉上游数据'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -233,6 +237,9 @@ jobs:
           fi
           if [ "${{ github.event_name != 'workflow_dispatch' || inputs.force }}" = "true" ]; then
             ARGS+=(-force)
+          fi
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.refresh }}" = "true" ]; then
+            ARGS+=(-refresh)
           fi
 
           /tmp/hexpub "${ARGS[@]}"

@@ -51,6 +51,7 @@ func main() {
 	signFile := flag.String("sign", "", "签名私钥文件")
 	minAge := flag.Duration("min-age", 20*time.Hour, "距上次成功发布不到这么久就跳过")
 	force := flag.Bool("force", false, "忽略 -min-age")
+	refresh := flag.Bool("refresh", false, "忽略 HTTP 缓存强制重拉上游数据")
 	publishOnly := flag.Bool("publish-only", false, "不抓取, 只把现有生成结果重新发布")
 	appLatest := flag.String("app-latest", "", "最新的 HexKit 版本号(客户端托盘提示); 空 = 读 <state>/app_latest.txt")
 	publishApp := flag.String("publish-app", "", "(作者本机) 把这个 HexKit.exe 签名成程序更新, 输出到 -out")
@@ -113,7 +114,7 @@ func main() {
 		return
 	}
 	st.LastTry = time.Now()
-	err = run(*publishOnly, out, filepath.Join(work, "cache"), pubDir, *keyFile, priv, appVersion(*appLatest, *state), &st)
+	err = run(*publishOnly, *refresh, out, filepath.Join(work, "cache"), pubDir, *keyFile, priv, appVersion(*appLatest, *state), &st)
 	if err != nil {
 		st.Fails++
 		st.LastErr = err.Error()
@@ -127,7 +128,7 @@ func main() {
 	}
 }
 
-func run(publishOnly bool, out, cache, pubDir, keyFile string, priv ed25519.PrivateKey, app string, st *status) error {
+func run(publishOnly, refresh bool, out, cache, pubDir, keyFile string, priv ed25519.PrivateKey, app string, st *status) error {
 	if !publishOnly {
 		key := ""
 		if keyFile != "" {
@@ -137,8 +138,8 @@ func run(publishOnly bool, out, cache, pubDir, keyFile string, priv ed25519.Priv
 			}
 			key = strings.TrimSpace(string(b))
 		}
-		log.Printf("开始生成(规则版本 %d, aramgg 官方接口: %v)", dbgen.GenVersion, key != "")
-		if err := dbgen.Run(dbgen.Options{Out: out, Cache: cache, Guard: true, AramggKey: key}); err != nil {
+		log.Printf("开始生成(规则版本 %d, aramgg 官方接口: %v, 强刷缓存: %v)", dbgen.GenVersion, key != "", refresh)
+		if err := dbgen.Run(dbgen.Options{Out: out, Cache: cache, Refresh: refresh, Guard: true, AramggKey: key}); err != nil {
 			return err
 		}
 	}
