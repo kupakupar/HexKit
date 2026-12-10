@@ -413,11 +413,19 @@ func convertBuild(db *outDB, b *iesBuild) *outVariant {
 		if m := b.ItemsAfterCore[strings.Join(k, ",")]; m != nil {
 			l := m["1"]
 			sort.Slice(l, func(x, y int) bool { return l[x].Games > l[y].Games })
+			seenNext := map[string]bool{}
 			for _, s := range l {
 				ids := s.ids()
-				if len(ids) == 1 && final(canon(ids[0])) && len(v.Next) < 4 {
-					v.Next = append(v.Next, statRow{[]string{canon(ids[0])}, s.Games, r4(s.PR), r4(s.WR)})
+				if len(ids) != 1 || len(v.Next) >= 4 {
+					continue
 				}
+				id := canon(strings.TrimSpace(ids[0]))
+				it := db.Items[id]
+				if it == nil || !it.Final || it.Boots || seenNext[id] {
+					continue
+				}
+				seenNext[id] = true
+				v.Next = append(v.Next, statRow{[]string{id}, s.Games, r4(s.PR), r4(s.WR)})
 			}
 		}
 	}

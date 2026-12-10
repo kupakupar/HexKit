@@ -156,3 +156,39 @@ func TestRemovedAugSkipsIcon(t *testing.T) {
 		t.Fatalf("已移除卡不应入库: gone=%v db=%v enabled=%v", gone, db.Augments, enabled)
 	}
 }
+
+func TestConvertBuildFiltersBootsFromNext(t *testing.T) {
+	db := &outDB{
+		Items: map[string]*outItem{
+			"3089": {Name: "灭世者的死亡之帽", Final: true},
+			"6655": {Name: "卢登的回声", Final: true},
+			"3157": {Name: "中娅沙漏", Final: true},
+			"3158": {Name: "明朗之靴", Final: true, Boots: true},
+			"3111": {Name: "水银之靴", Final: true, Boots: true},
+			"3135": {Name: "虚空之杖", Final: true},
+		},
+	}
+	b := &iesBuild{
+		Games: 500,
+		CoreItems: []iesStat{
+			{Games: 200, ItemIDs: "6655,3089,3157"},
+		},
+		ItemsAfterCore: map[string]map[string][]iesStat{
+			"3089,3157,6655": {
+				"1": {
+					{Games: 120, ItemIDs: "3158"}, // 鞋子：应过滤
+					{Games: 110, ItemIDs: "3111"}, // 鞋子：应过滤
+					{Games: 90, ItemIDs: "3135"},
+					{Games: 80, ItemIDs: "3135"}, // 重复：应去重
+				},
+			},
+		},
+	}
+	v := convertBuild(db, b)
+	if v == nil {
+		t.Fatal("convertBuild 不应返回 nil")
+	}
+	if len(v.Next) != 1 || len(v.Next[0].IDs) != 1 || v.Next[0].IDs[0] != "3135" {
+		t.Fatalf("v.Next 应过滤鞋子并去重，实际=%+v", v.Next)
+	}
+}
