@@ -208,6 +208,38 @@ func TestItemPlanFollowsBuildEdges(t *testing.T) {
 	if strings.Contains(p.Dir, "胫甲") || strings.Contains(p.Dir, "之靴") {
 		t.Errorf("已有鞋, 说明里不该提鞋: %q", p.Dir)
 	}
+	// P1-6: 非坦克默认核心英雄首件直出心之钢(3084) 应跨流派切到坦克核心(坦克锚点装)
+	// 从库里动态找一个心之钢只在非默认流派 top3 核心里的英雄(如 德莱厄斯/菲兹/黛安娜)
+	for _, c := range curDB().Champions {
+		mv := c.pickVariant("", true)
+		if mv == nil {
+			continue
+		}
+		inDef := false
+		for k, r := range mv.Core {
+			if k < 3 && contains(r.IDs, "3084") {
+				inDef = true
+			}
+		}
+		inAlt := false
+		for _, v := range c.variantsFor(true) {
+			if v == mv {
+				continue
+			}
+			for k, r := range v.Core {
+				if k < 3 && contains(r.IDs, "3084") {
+					inAlt = true
+				}
+			}
+		}
+		if !inDef && inAlt {
+			p = plan(c.ID, []int{3084}, nil, "")
+			if p.Dir == "" {
+				t.Errorf("%s 首件心之钢(3084)应跨流派切到坦克核心, 实际 Dir 为空 (src=%s)", c.Title, p.Src)
+			}
+			break
+		}
+	}
 	session.setForTest(func(st *sessionState) {
 		st.variant, st.augPicked = map[int]string{}, nil
 	})

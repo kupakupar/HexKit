@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func augIDByName(t *testing.T, name string) string {
@@ -145,6 +146,117 @@ func TestAugThinkSweep(t *testing.T) {
 	}
 	t.Logf("三选一 %d 组: 推荐 = 胜率最高 %.0f%%, 胜率差不到 1 个点按本局情况改推 %.1f%%, 提示「机制上另一张更顺」 %.1f%%, 被排除的卡 %d 张(%.1f%%)",
 		total, 100*float64(agree)/float64(total), 100*float64(override)/float64(total), 100*float64(conflict)/float64(total), excl, 100*float64(excl)/float64(3*total))
+}
+
+// P0-3/P0-4/P1-5/P1-7: argmax(V) 不变量、1154 奖励装零误罚、Step 3 不重复计算、AdjParts、LiveThreatSnap、贴纸双修/轮次微调
+func TestAugThinkValuationUpgrades(t *testing.T) {
+	setDB(recoLoadDB())
+	db := curDB()
+	if db == nil || len(kb.Augments) == 0 {
+		t.Skip("没有推荐库或知识库")
+	}
+	defer session.setForTest(func(s *sessionState) {
+		s.liveThreat, s.liveOK = nil, false
+	})
+
+	// 1. 1154 海牛阿福的勇士(奖励金铲铲 994403 不可买): Step 3 必须为 0 分, 不得误扣 -0.5pp
+	if db.Augments["1154"] != nil {
+		ctx := augCtx{champ: champByID(222), owned: map[string]bool{}, plan: map[string]bool{"6672": true}}
+		cs := []augChoice{augChoiceOf("1154", 222), augChoiceOf("1048", 222), augChoiceOf("1328", 222)}
+		r := augThink(cs, ctx, nil, nil)
+		if r.AdjParts[0].Item != 0 {
+			t.Errorf("1154 奖励金铲铲不应在 Step 3 被扣分: item=%.4f why=%q", r.AdjParts[0].Item, r.Steps[2].Whys[0])
+		}
+	}
+
+	// 2. Step 3 不重复计算: 已有中娅(+0.5pp) > 换路线计划里有中娅(+0.3pp) > 默认核心未买(0pp) > 出装里没有(-0.5pp)
+	ekko := champByID(245) // 艾克默认核心不含中娅时可测 plan, 若默认核心含中娅也能验证 owned vs defCore
+	if ekko != nil && db.Augments["1318"] != nil {
+		defC := defaultCoreSet(ekko)
+		cOwned := augThink([]augChoice{augChoiceOf("1318", 245), augChoiceOf("1030", 245)},
+			augCtx{champ: ekko, owned: map[string]bool{"3157": true}, plan: map[string]bool{}}, nil, nil)
+		if cOwned.AdjParts[0].Item != 0.005 {
+			t.Errorf("已持有中娅应加 +0.5pp, 实际 %.4f", cOwned.AdjParts[0].Item)
+		}
+		cMissing := augThink([]augChoice{augChoiceOf("1318", 245), augChoiceOf("1030", 245)},
+			augCtx{champ: ekko, owned: map[string]bool{}, plan: map[string]bool{}}, nil, nil)
+		if cMissing.AdjParts[0].Item != -0.005 {
+			t.Errorf("出装里没有中娅应扣 -0.5pp, 实际 %.4f", cMissing.AdjParts[0].Item)
+		}
+		cPlan := augThink([]augChoice{augChoiceOf("1318", 245), augChoiceOf("1030", 245)},
+			augCtx{champ: ekko, owned: map[string]bool{}, plan: map[string]bool{"3157": true}}, nil, nil)
+		wantPlan := 0.003
+		if defC["3157"] {
+			wantPlan = 0
+		}
+		if cPlan.AdjParts[0].Item != wantPlan {
+			t.Errorf("未买但在计划里应为 %.4f (inDefCore=%v), 实际 %.4f", wantPlan, defC["3157"], cPlan.AdjParts[0].Item)
+		}
+	}
+
+	// 3. 统一估值严格满足 Best == argmax(V), 即使带心之钢贴纸 + 组合跨越 3pp 原始 Est 差
+	champ := champByID(1)
+	c0 := augChoiceOf("1030", 1)
+	c1 := augChoiceOf("1211", 1)
+	c2 := augChoiceOf("1048", 1)
+	c0.Est, c0.N, c0.Mean = 0.550, 1000, 0.50
+	c1.Est, c1.N, c1.Mean, c1.Sticker = 0.519, 1000, 0.50, "ezreal" // 原始差 3.1pp, 叠贴纸 + 组合后 V 更高
+	c2.Est, c2.N, c2.Mean = 0.490, 1000, 0.50
+	r := augThink([]augChoice{c0, c1, c2}, augCtx{champ: champ, picked: []string{"1030", "1388"}, owned: map[string]bool{}, plan: map[string]bool{}}, nil, nil)
+	argMax := 0
+	for i := range r.V {
+		if r.V[i] > r.V[argMax] {
+			argMax = i
+		}
+	}
+	if r.Best != argMax {
+		t.Errorf("必须严格满足 Best == argmax(V): Best=%d argMax=%d V=%v", r.Best, argMax, r.V)
+	}
+	if r.AdjParts[1].Sticker <= 0 {
+		t.Errorf("AdjParts 应暴露贴纸修正: %+v", r.AdjParts[1])
+	}
+
+	// 4. augThink 接入新鲜 LiveThreatSnap 覆盖敌方静态伤害构成(5 个物理英雄实际全出法强 → 触发 ap_heavy 克制)
+	session.setForTest(func(s *sessionState) {
+		s.liveOK, s.liveAt = true, time.Now()
+		s.liveThreat = &liveThreat{AP: 0.78, AD: 0.20}
+	})
+	var apCounterID string
+	for id, ka := range kb.Augments {
+		if db.Augments[id] != nil && hasTag(ka.GoodVs, "ap_heavy") {
+			apCounterID = id
+			break
+		}
+	}
+	if apCounterID != "" {
+		adEnemies := []int{222, 22, 51, 21, 104}
+		rLive := augThink([]augChoice{augChoiceOf(apCounterID, 240), augChoiceOf("1048", 240)},
+			augCtx{champ: champByID(240), owned: map[string]bool{}, plan: map[string]bool{}}, nil, adEnemies)
+		if rLive.Steps[3].Marks[0] != 1 {
+			t.Errorf("接入新鲜 LiveThreatSnap(AP=78%%) 后 %s 应对纯 AD 面板阵容命中 ap_heavy 克制: mark=%d why=%q",
+				apCounterID, rLive.Steps[3].Marks[0], rLive.Steps[3].Whys[0])
+		}
+	}
+	session.setForTest(func(s *sessionState) {
+		s.liveOK, s.liveThreat = false, nil
+	})
+	// 5. 心之钢贴纸: 伊泽瑞尔双修(卡莎 145) > 单系(金克丝 222); 第 1 屏 > 第 4 屏
+	ez := stickerOf("ezreal")
+	if stickerValueRound(ez, champByID(145), 1) <= stickerValueRound(ez, champByID(222), 1) {
+		t.Errorf("伊泽瑞尔贴纸对双修英雄应高于单系英雄")
+	}
+	if stickerValueRound(ez, champByID(145), 1) <= stickerValueRound(ez, champByID(145), 4) {
+		t.Errorf("成长型贴纸第 1 屏应高于第 4 屏")
+	}
+
+	// 6. poolAdjFunc 与 augThink 口径一致: 含 N>0 检查、组合与装备前提
+	pFn := poolAdjFunc(augCtx{champ: ekko, owned: map[string]bool{"3157": true}, plan: map[string]bool{}})
+	if pFn == nil {
+		t.Fatal("poolAdjFunc 返回 nil")
+	}
+	if v := pFn("1318"); v < 0.0049 {
+		t.Errorf("poolAdjFunc 已有中娅时 1318 应含 +0.5pp 装备修正, 实际 %.4f", v)
+	}
 }
 
 func sortStrings(l []string) {

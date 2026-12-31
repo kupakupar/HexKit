@@ -161,3 +161,53 @@ func TestNoteScreenWorlds(t *testing.T) {
 		t.Fatalf("普通局 21 级不应超出 4 屏, 得到 %d", r)
 	}
 }
+
+// K/DA 乐队(4.0): 集齐 4 小卡多得一个海克斯, 允许超当前等级常规上限 1 屏并支持第 5 屏; 开局接口稍晚(gt<=180 && lvl<=6)仍可靠
+func TestNoteScreenKDAAndEarlyFallback(t *testing.T) {
+	defer func() {
+		headliner.Lock()
+		headliner.game, headliner.band = 0, ""
+		headliner.Unlock()
+	}()
+	// K/DA 在 15 级即可解锁第 5 屏
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 5252, 20, 3
+	})
+	headliner.Lock()
+	headliner.game, headliner.band = 5252, "KDA"
+	headliner.Unlock()
+
+	if r := noteScreen([]string{"k1", "k2", "k3"}); r != 1 {
+		t.Fatalf("K/DA 第 1 屏应为 1, 得到 %d", r)
+	}
+	// 7 级集齐 4 小卡提前拿到第 3 屏(常规 7 级只有 2 屏, K/DA 允许 +1 屏)
+	session.setForTest(func(s *sessionState) { s.myLevel = 7 })
+	if r := noteScreen([]string{"k4", "k5", "k6"}); r != 2 {
+		t.Fatalf("K/DA 第 2 屏应为 2, 得到 %d", r)
+	}
+	if r := noteScreen([]string{"k7", "k8", "k9"}); r != 3 {
+		t.Fatalf("K/DA 7 级额外屏应立即算第 3 屏, 得到 %d", r)
+	}
+	session.setForTest(func(s *sessionState) { s.myLevel = 15 })
+	if r := noteScreen([]string{"k10", "k11", "k12"}); r != 4 {
+		t.Fatalf("K/DA 第 4 屏应为 4, 得到 %d", r)
+	}
+	if r := noteScreen([]string{"k13", "k14", "k15"}); r != 4 {
+		t.Fatalf("K/DA 15 级第 5 屏分轮修正应按 4 算, 得到 %d", r)
+	}
+	screens, rel, _ := screenCards()
+	if !rel || len(screens) != 5 {
+		t.Fatalf("K/DA 应可靠记录 5 屏: rel=%v len=%d", rel, len(screens))
+	}
+
+	// 开局接口稍晚(gt=120s, lvl=5 <= 6): 仍应判定为可靠第 1 屏
+	headliner.Lock()
+	headliner.game, headliner.band = 5253, ""
+	headliner.Unlock()
+	session.setForTest(func(s *sessionState) {
+		s.gameID, s.gameTime, s.myLevel = 5253, 120, 5
+	})
+	if r := noteScreen([]string{"e1", "e2", "e3"}); r != 1 {
+		t.Fatalf("gt=120s lvl=5 应兜底判为可靠第 1 屏, 得到 %d", r)
+	}
+}

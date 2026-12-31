@@ -93,4 +93,27 @@ func TestBenchCompFit(t *testing.T) {
 	if cv == nil || cv.h <= 0 {
 		t.Fatal("drawPanel 绘制失败")
 	}
+
+	// 5. benchIsBetter: 按模式胜率差 >= +1.5pp 比较, 且保护唯一前排(换掉唯一前排需 >= +2.5pp 并带警告)
+	lowMe := &dbChamp{ID: 9001, Title: "我方后排", Class: "mage", Tier: 2, CNWR: 0.500, ARAMWR: 0.500}
+	sameTierStrong := &dbChamp{ID: 9002, Title: "同档强势", Class: "mage", Tier: 2, CNWR: 0.520, ARAMWR: 0.505}
+	crossTierTiny := &dbChamp{ID: 9003, Title: "跨档微优", Class: "mage", Tier: 1, CNWR: 0.505, ARAMWR: 0.520}
+	if ok, warn := benchIsBetter(lowMe, sameTierStrong, allySquishy, true); !ok || warn {
+		t.Errorf("海克斯同档高 +2.0pp 应标 better(不告警): ok=%v warn=%v", ok, warn)
+	}
+	if ok, _ := benchIsBetter(lowMe, crossTierTiny, allySquishy, true); ok {
+		t.Errorf("海克斯跨档但仅高 +0.5pp 不应标 better")
+	}
+	if ok, _ := benchIsBetter(lowMe, crossTierTiny, allySquishy, false); !ok {
+		t.Errorf("普通大乱斗 ARAMWR 高 +2.0pp 应标 better")
+	}
+	// 唯一前排阿木木(32) + 3 法师队友: 脆皮只高 +1.8pp 时不诱导换掉唯一前排; 高 +2.8pp 才推荐并打 soleTankWarn
+	midCarry := &dbChamp{ID: 9004, Title: "脆皮中强", Class: "mage", Tier: 1, CNWR: amumu.CNWR + 0.018}
+	superCarry := &dbChamp{ID: 9005, Title: "脆皮超强", Class: "mage", Tier: 1, CNWR: amumu.CNWR + 0.028}
+	if ok, _ := benchIsBetter(amumu, midCarry, allyAllMage, true); ok {
+		t.Errorf("换掉唯一前排且仅领先 1.8pp 不应标 better")
+	}
+	if ok, warn := benchIsBetter(amumu, superCarry, allyAllMage, true); !ok || !warn {
+		t.Errorf("换掉唯一前排但领先 2.8pp 应标 better 且带 soleTankWarn: ok=%v warn=%v", ok, warn)
+	}
 }

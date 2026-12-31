@@ -376,6 +376,24 @@ func (s *matchSession) LiveBonusCopy() (map[string]float64, []recoReason) {
 	return maps.Clone(s.st.liveBoost), cloneReasons(s.st.liveReasons)
 }
 
+// LiveBonusAndDmgCopy 返回局内动态加权、理由与是否已按局内出装计算敌方伤害占比的深拷贝快照。
+func (s *matchSession) LiveBonusAndDmgCopy() (map[string]float64, []recoReason, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.st.liveBoost), cloneReasons(s.st.liveReasons), s.st.liveDmg
+}
+
+// LiveThreatSnap 返回新鲜局内威胁快照的深拷贝；无数据或数据过期(>=6s)返回 nil。
+func (s *matchSession) LiveThreatSnap() *liveThreat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.st.liveThreat == nil || !s.st.liveOK || time.Since(s.st.liveAt) >= 6*time.Second {
+		return nil
+	}
+	t := *s.st.liveThreat
+	return &t
+}
+
 func (s *matchSession) BuildQueryState(champID int, explicitVID string, overrideAlly, overrideEnemy []int, hasAlly, hasEnemy bool) (vid string, ally, enemy []int, live, mayhem bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

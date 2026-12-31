@@ -24,17 +24,17 @@ func recoStateJSON() map[string]any {
 		out["variant"] = sn.VariantOf(meChamp.ID, sn.Mayhem)
 	}
 	bench := []map[string]any{}
-	myTier := 9
-	if meChamp != nil && meChamp.Tier > 0 {
-		myTier = meChamp.Tier
-	}
 	gapTag, _ := benchCompGap(meChamp, sn.Ally)
 	for _, b := range sn.Bench {
 		m := champBrief(b.ID)
-		if t, ok := m["tier"].(int); ok && t > 0 && t < myTier {
+		bc := champByID(b.ID)
+		if better, warn := benchIsBetter(meChamp, bc, sn.Ally, sn.Mayhem); better {
 			m["better"] = true
+			if warn {
+				m["soleTankWarn"] = true
+			}
 		}
-		if bc := champByID(b.ID); benchCompFit(meChamp, bc, gapTag, sn.Ally) {
+		if benchCompFit(meChamp, bc, gapTag, sn.Ally) {
 			m["compFit"] = champFillsGap(bc, gapTag)
 		}
 		m["priority"] = b.Priority
@@ -44,29 +44,78 @@ func recoStateJSON() map[string]any {
 	return out
 }
 
+// isSoleFrontline 判断 me 是否为已知 ≥4 人队伍里的唯一前排。
+func isSoleFrontline(me *dbChamp, ally []int) bool {
+	if me == nil || !isFrontlineChamp(me) {
+		return false
+	}
+	ids := teamIDs(me.ID, ally)
+	known, tanks := 0, 0
+	for _, id := range ids {
+		if c := champByID(id); c != nil {
+			known++
+			if isFrontlineChamp(c) {
+				tanks++
+			}
+		}
+	}
+	return known >= 4 && tanks == 1
+}
+
+// benchIsBetter 选人阶段板凳是否显著强于手上英雄（LOGIC.md 第 2 节）：
+//   - 海克斯模式按国服胜率 CNWR、普通大乱斗按 ARAMWR 比较（差值 >= +1.5pp；无胜率回退 Tier）
+//   - 唯一前排保护：若换人会把队里唯一前排换成脆皮，需要至少 +2.5pp 胜率优势才推荐，并附带警告标记
+func benchIsBetter(me, bc *dbChamp, ally []int, mayhem bool) (better bool, soleTankWarn bool) {
+	if me == nil || bc == nil {
+		return false, false
+	}
+	dropSoleTank := isSoleFrontline(me, ally) && !isFrontlineChamp(bc)
+	cut := 0.015
+	if dropSoleTank {
+		cut = 0.025
+	}
+	myWR, bWR := 0.0, 0.0
+	if mayhem {
+		myWR, bWR = me.CNWR, bc.CNWR
+	} else {
+		myWR, bWR = me.ARAMWR, bc.ARAMWR
+	}
+	if myWR > 0 && bWR > 0 {
+		if bWR-myWR+1e-9 >= cut {
+			return true, dropSoleTank
+		}
+		return false, false
+	}
+	// 无胜率数据回退 Tier：普通情况高 1 档，换掉唯一前排需高 2 档
+	needTierGap := 1
+	if dropSoleTank {
+		needTierGap = 2
+	}
+	if bc.Tier > 0 && (me.Tier == 0 || me.Tier-bc.Tier >= needTierGap) {
+		return true, dropSoleTank
+	}
+	return false, false
+}
+
 // benchCompGap 选人阶段本队阵容短板(队友至少亮出 3 人、全队 ≥4 人已知时才判定)
 func benchCompGap(me *dbChamp, ally []int) (string, string) {
 	if me == nil {
 		return "", ""
 	}
-	team := []*dbChamp{me}
-	knownAlly := 0
-	for _, id := range ally {
-		if id == me.ID {
-			continue
-		}
+	ids := teamIDs(me.ID, ally)
+	var team []*dbChamp
+	for _, id := range ids {
 		if c := champByID(id); c != nil {
 			team = append(team, c)
-			knownAlly++
 		}
 	}
-	if knownAlly < 3 || len(team) < 4 {
+	if len(team) < 4 {
 		return "", ""
 	}
 	tanks, hasAD, hasAP := 0, false, false
 	var sumAP, sumAD float64
 	for _, c := range team {
-		if c.Class == "tank" || c.Feat.Tank >= 0.7 {
+		if isFrontlineChamp(c) {
 			tanks++
 		}
 		if c.Feat.AD >= 0.6 {
@@ -98,7 +147,7 @@ func champFillsGap(c *dbChamp, gapTag string) string {
 	}
 	switch gapTag {
 	case "tank":
-		if c.Class == "tank" || c.Feat.Tank >= 0.7 {
+		if isFrontlineChamp(c) {
 			return "补前排"
 		}
 	case "ad":
@@ -196,13 +245,13 @@ func analyzeCompOpt(me *dbChamp, ally, enemy []int, skipDmg bool) compResult {
 		ap += c.Feat.AP
 		ad += c.Feat.AD
 		tr += c.Feat.True
-		if c.Feat.Heal >= healCut {
+		if isHealerChamp(c) {
 			heal = append(heal, c.Title)
 		}
 		if c.Feat.CC >= ccCut {
 			cc = append(cc, c.Title)
 		}
-		if c.Feat.Tank >= tankCut {
+		if isEnemyTankChamp(c) {
 			tank = append(tank, c.Title)
 		}
 	}
@@ -235,12 +284,21 @@ func analyzeCompOpt(me *dbChamp, ally, enemy []int, skipDmg bool) compResult {
 	if known >= 4 && len(tank) == 0 {
 		add("comp", "敌方没有坦克、普遍脆皮 → 穿透/爆发收益高", map[string]float64{"mpen": 0.8, "armpen": 0.8, "crit": 0.4})
 	}
-	// 我方阵容
+	// 我方阵容(去重且排除自己, 统一用 isFrontlineChamp 判定前排)
 	allyTank, allyKnown := 0, 0
+	meID := 0
+	if me != nil {
+		meID = me.ID
+	}
+	seenAlly := map[int]bool{}
 	for _, id := range ally {
+		if id <= 0 || id == meID || seenAlly[id] {
+			continue
+		}
+		seenAlly[id] = true
 		if c := champByID(id); c != nil {
 			allyKnown++
-			if c.Feat.Tank >= 0.7 {
+			if isFrontlineChamp(c) {
 				allyTank++
 			}
 		}
@@ -303,11 +361,16 @@ func (c *dbChamp) variantsFor(mayhem bool) []*dbVariant {
 
 func buildResponse(c *dbChamp, vid string, ally, enemy []int, live, mayhem bool) map[string]any {
 	db := curDB()
-	comp := analyzeComp(c, ally, enemy)
+	var liveBoost map[string]float64
+	var liveReasons []recoReason
+	liveDmg := false
+	if live {
+		liveBoost, liveReasons, liveDmg = session.LiveBonusAndDmgCopy()
+	}
+	comp := analyzeCompOpt(c, ally, enemy, liveDmg)
 	boost := comp.boost
 	reasons := comp.reasons
 	if live {
-		liveBoost, liveReasons := session.LiveBonusCopy()
 		for t, w := range liveBoost {
 			boost[t] += w
 		}
@@ -431,7 +494,12 @@ func buildResponse(c *dbChamp, vid string, ally, enemy []int, live, mayhem bool)
 		}
 		situ = append(situ, scored{m, s})
 	}
-	// 反制装: 某条阵容理由很强但榜单里没有对应装备 → 从本英雄的海克斯大乱斗装备池里补一件
+	// 反制装: 某条阵容理由很强但榜单里没有对应装备 → 从本英雄的海克斯大乱斗装备池里补一件(按己方伤害类型过滤, 限 T1~T3)
+	var coreIDs []string
+	if len(v.Core) > 0 {
+		coreIDs = v.Core[0].IDs
+	}
+	myDmg := coreDmg(c, coreIDs)
 	btags := make([]string, 0, len(boost))
 	for t := range boost {
 		btags = append(btags, t)
@@ -439,6 +507,9 @@ func buildResponse(c *dbChamp, vid string, ally, enemy []int, live, mayhem bool)
 	sort.Strings(btags)
 	for _, t := range btags {
 		if boost[t] < 1.5 || t == "hp" {
+			continue
+		}
+		if (myDmg == "ad" && t == "mpen") || (myDmg == "ap" && t == "armpen") {
 			continue
 		}
 		has := false
@@ -465,7 +536,11 @@ func buildResponse(c *dbChamp, vid string, ally, enemy []int, live, mayhem bool)
 		bestID, bestT := "", 9
 		for id, tier := range c.ITier {
 			it := db.Items[id]
-			if it == nil || !it.Final || it.Boots || seen[id] || coreSet[id] || exclBlockedByOwned(id, coreOwned, coreExcl) {
+			if it == nil || !buyable(id) || it.Boots || seen[id] || coreSet[id] || tier <= 0 || tier > 3 ||
+				!itemMatchesDmg(it, myDmg) || exclBlockedByOwned(id, coreOwned, coreExcl) {
+				continue
+			}
+			if t == "shield" && !itemHasRealShield(id, it) {
 				continue
 			}
 			for _, tg := range it.Tags {

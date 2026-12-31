@@ -101,11 +101,11 @@ func compOf(ids []int) compInfo {
 		}
 		c.known = true
 		c.n++
-		front := hasTag(k.Roles, "tank") || hasTag(k.Has, "frontline")
+		front := isFrontlineChamp(ch)
 		if front {
 			c.tanks++
 		}
-		if hasTag(k.Has, "ally_heal") || (hasTag(k.Has, "self_heal") && ch.Feat.Heal >= 0.75) {
+		if isHealerChamp(ch) {
 			c.healers++
 		}
 		if hasTag(k.Has, "ally_shield") {
@@ -230,21 +230,31 @@ type thinkStep struct {
 	Why   string   // 面板上显示的一句: 先说被扣分的卡, 再说推荐卡
 }
 
+// augAdjDetail 单张卡在统一估值 V 中的各项情境修正拆分（供 decisions.go 记录与后续校准先验）
+type augAdjDetail struct {
+	Needs   float64 `json:"needs,omitempty"`
+	Item    float64 `json:"item,omitempty"`
+	Soft    float64 `json:"soft,omitempty"`
+	Combo   float64 `json:"combo,omitempty"`
+	Sticker float64 `json:"sticker,omitempty"`
+}
+
 type thinkResult struct {
 	Steps    []thinkStep
 	Best     int
 	Score    []int
 	Excluded []bool
-	Conflict string    // 机制上明显更顺的是另一张(数据更看好推荐卡)时的提示
-	Switch   string    // 改推了另一张时的理由
-	SwitchBy string    // 情境修正改变推荐的主因: combo(社区组合) / trap(避开陷阱组合) / needs(胜率最高那张吃不到收益) / situ(本局情况)
-	SwitchOf int       // 胜率最高(没加情境修正时会推)的那张; 推荐没变 = -1
-	Combo    []string  // 每张卡卡顶上的组合标记: 「组合」/「陷阱」/空
-	Covered  bool      // 知识库覆盖了英雄和至少两张卡
-	V        []float64 // 统一估值 = 估计胜率 + 情境修正(没有胜率数据的卡为 0)
-	Adj      []float64 // 情境修正(合计 ±3 个点以内)
-	AdjWhy   []string  // 情境修正里最大的那一项的理由
-	AllBad   bool      // 能参与推理的卡全被排除(或都没覆盖), 推荐退回统计
+	Conflict string         // 机制上明显更顺的是另一张(数据更看好推荐卡)时的提示
+	Switch   string         // 改推了另一张时的理由
+	SwitchBy string         // 情境修正改变推荐的主因: combo(社区组合) / trap(避开陷阱组合) / needs(胜率最高那张吃不到收益) / situ(本局情况)
+	SwitchOf int            // 胜率最高(没加情境修正时会推)的那张; 推荐没变 = -1
+	Combo    []string       // 每张卡卡顶上的组合标记: 「组合」/「陷阱」/空
+	Covered  bool           // 知识库覆盖了英雄和至少两张卡
+	V        []float64      // 统一估值 = 估计胜率 + 情境修正(没有胜率数据的卡为 0)
+	Adj      []float64      // 情境修正(合计 ±3 个点以内 + 贴纸)
+	AdjParts []augAdjDetail // 每张卡的情境修正分项(needs/item/soft/combo/sticker)
+	AdjWhy   []string       // 情境修正里最大的那一项的理由
+	AllBad   bool           // 能参与推理的卡全被排除(或都没覆盖), 推荐退回统计
 }
 
 // augSwitchMax 胜率差多少以内允许按本局情况(已选搭配/对面阵容/己方短板/已有装备)改推另一张。
@@ -373,17 +383,25 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 	for id := range ctx.plan {
 		items[id] = true
 	}
-	allyIDs := append([]int{ctx.champ.ID}, ally...)
+	allyIDs := teamIDs(ctx.champ.ID, ally)
 	ac, ec := compOf(allyIDs), compOf(enemy)
+	// 接入局内已按敌方实际出装修正的伤害占比(如 AP 韦鲁斯 / AD 卡莎), 与 live.go 保持口径一致
+	if ec.known {
+		if th := session.LiveThreatSnap(); th != nil && (th.AP > 0 || th.AD > 0) {
+			ec.ap, ec.ad = th.AP, th.AD
+		}
+	}
 	et, ag := enemyTraits(ec), allyGaps(ac, ec)
 	newStep := func(label string) thinkStep {
 		return thinkStep{Label: label, Marks: make([]int, n), Whys: make([]string, n)}
 	}
 
+	var pickedIDs []string
 	var pickedKB []*kbAug
 	pickedCrit := false
 	for _, p := range ctx.picked {
 		if k := kb.Augments[p]; k != nil {
+			pickedIDs = append(pickedIDs, p)
 			pickedKB = append(pickedKB, k)
 			pickedCrit = pickedCrit || hasTag(k.Gives, "crit")
 		}
@@ -401,7 +419,7 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 			res.Excluded[i] = true
 		}
 	}
-	// ② 和已选海克斯搭配
+	// ② 和已选海克斯搭配(含 4.0 暴击/攻击特效/生命/双抗/法力/急速机制协同)
 	s2 := newStep("和已选搭配")
 	if len(pickedKB) == 0 {
 		s2.Why = "还没有已选海克斯(或没记录到)"
@@ -412,80 +430,22 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 			s2.Marks[i] = 9
 			continue
 		}
-		hit := ""
-		for _, pk := range pickedKB {
-			switch {
-			case hasTag(ka.Needs, "attacks") && (hasTag(pk.Gives, "attack_speed") || hasTag(pk.Gives, "crit")):
-				hit = "已选的加攻速/暴击, 这张靠普攻"
-			case hasTag(ka.Needs, "crit") && hasTag(pk.Gives, "crit"):
-				hit = "已选的给暴击, 这张要暴击"
-			case (hasTag(ka.Gives, "attack_speed") || hasTag(ka.Gives, "crit")) && hasTag(pk.Needs, "attacks"):
-				hit = "这张加攻速/暴击, 已选的靠普攻"
-			case hasTag(ka.Gives, "haste") && hasTag(pk.Needs, "abilities"):
-				hit = "这张加技能急速, 已选的靠技能"
-			case hasTag(ka.Needs, "abilities") && hasTag(pk.Gives, "haste"):
-				hit = "已选的加技能急速, 这张靠技能"
-			case (hasTag(ka.Gives, "shield") || hasTag(ka.Gives, "heal")) && (hasTag(pk.Needs, "shield_giver") || hasTag(pk.Needs, "heal_giver")):
-				hit = "这张带护盾/治疗, 已选的强化它们"
-			}
-			if hit != "" {
-				break
-			}
-		}
-		if hit != "" {
+		if hit := augSynergyHit(cs[i].ID, ka, pickedIDs, pickedKB); hit != "" {
 			s2.Marks[i], s2.Whys[i] = 1, hit
 		} else if t, _, _ := augTrioFor(ctx, cs[i].ID); t != nil { // 统计证据只作提示, 不进推理分
 			s2.Whys[i] = fmt.Sprintf("(仅供参考) 和已选(推测)是历史高胜率三件套 %.0f%%", t.WR*100)
 		}
 	}
-	// ③ 和出装: 点名装备(推荐库 items + 知识库 needs 的 item:X)。「给的属性和出装方向一致」不再打分:
-	// 台服独立对局检验里被它加分的卡平均反而低 0.4 个点(纯属性卡普遍不如机制卡)
+	// ③ 和出装: 点名装备(推荐库 items + 知识库 needs 的 item:X + 4.0 升级兜底表, 过滤不可买奖励装)。
+	// 遵循 LOGIC.md 不重复计算: 已买 +0.5pp, 换路线后在计划里 +0.3pp, 默认核心里未买仅展示不重复加分, 缺失前提 -0.5pp
 	s3 := newStep("和出装")
-	itemByName := map[string]string{}
-	for id, it := range db.Items {
-		if it.Final && it.Canon == "" {
-			itemByName[it.Name] = id
-		}
-	}
-	ownedHit := make([]bool, n)
+	itemByName := buildFinalItemNameMap(db)
+	defCore := defaultCoreSet(ctx.champ)
+	itemAdj := make([]float64, n)
 	for i, c := range cs {
 		ka := kas[i]
-		var need []string
-		if a := db.Augments[c.ID]; a != nil {
-			need = append(need, a.Items...)
-		}
-		if ka != nil {
-			for _, n := range ka.Needs {
-				if id := itemByName[strings.TrimPrefix(n, "item:")]; strings.HasPrefix(n, "item:") && id != "" {
-					need = append(need, id)
-				}
-			}
-		}
-		var hitID, firstName string
-		for _, id := range need {
-			if it := db.Items[id]; it != nil {
-				if firstName == "" {
-					firstName = it.Name
-				}
-				if ctx.owned[id] {
-					hitID, ownedHit[i] = id, true
-					break
-				}
-				if items[id] && hitID == "" {
-					hitID = id
-				}
-			}
-		}
-		switch {
-		case ownedHit[i]:
-			s3.Marks[i], s3.Whys[i] = 2, "强化你已有的【"+db.Items[hitID].Name+"】"
-		case hitID != "":
-			s3.Marks[i], s3.Whys[i] = 2, "强化你出装里的【"+db.Items[hitID].Name+"】"
-		case firstName != "":
-			s3.Marks[i], s3.Whys[i] = -1, "要【"+firstName+"】, 出装里没有"
-		case ka == nil:
-			s3.Marks[i] = 9
-		}
+		m, adjV, why := evalAugItemFit(db, c.ID, ka, ctx.owned, ctx.plan, defCore, itemByName)
+		s3.Marks[i], itemAdj[i], s3.Whys[i] = m, adjV, why
 	}
 	// ④ 对面阵容
 	s4 := newStep("对面阵容")
@@ -573,18 +533,16 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 		}
 	}
 	res.SwitchOf = -1
-	// 统一估值 V = 估计胜率(已含第几屏修正) + 情境修正(每项有上限, 合计 ±3 个点) —— LOGIC.md 第 3 节。
-	// 推荐、「也可以」、刷新期望值都用这同一个 V(原来是「先按胜率选、再在 1~3 个点窗口里按组合/打勾数改推」两套补丁)
+	// 统一估值 V = 估计胜率(已含第几屏修正) + 情境修正(非贴纸项封顶 ±3 个点 + 心之钢贴纸) —— LOGIC.md 第 3 节。
+	// 推荐、「也可以」、刷新期望值都用这同一个 V, 并保证 best == argmax(V)
 	res.V, res.Adj, res.AdjWhy = make([]float64, n), make([]float64, n), make([]string, n)
+	res.AdjParts = make([]augAdjDetail, n)
 	parts := make([]adjParts, n)
 	for i, c := range cs {
 		p := adjParts{}
 		p.setNeeds(s1.Marks[i], s1.Whys[i]) // 第 1 步已按「数据显示本英雄拿它不差」降过级
-		switch s3.Marks[i] {                // 卡上点名的装备
-		case 2:
-			p.item, p.whyItem = 0.005, s3.Whys[i]
-		case -1:
-			p.item, p.whyItem = -0.005, s3.Whys[i]
+		if itemAdj[i] != 0 {                // 卡上点名的商店可买前提装备
+			p.item, p.whyItem = itemAdj[i], s3.Whys[i]
 		}
 		for _, st := range []*thinkStep{&s2, &s4, &s5} { // 和已选搭配 / 克制对面 / 补己方短板: 各 0.3 个点, 合计不超过 0.6
 			if m := st.Marks[i]; m > 0 && m != 9 && p.soft < 0.006 {
@@ -599,13 +557,16 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 			p.sticker, p.whySticker = stickerValue(st, ctx.champ), "带心之钢贴纸「"+st.name+"」: "+st.desc
 		}
 		parts[i] = p
+		res.AdjParts[i] = augAdjDetail{Needs: p.needs, Item: p.item, Soft: p.soft, Combo: p.combo, Sticker: p.sticker}
 		res.Adj[i], res.AdjWhy[i] = p.total(), p.mainWhy()
 		if c.Est > 0 {
 			res.V[i] = c.Est + res.Adj[i]
 		}
 	}
 	usable := func(i int) bool { return !cs[i].Ambig && !res.Excluded[i] } // 没有胜率数据时的推理退路用
-	best, byEst, nEst, nHard := -1, -1, 0, 0
+	// 找出有效基础值(Est + 贴纸)最高和纯 Est 最高的卡; 定性的非贴纸情境修正不能凭空推翻 >3pp 有效基础值差(除非基准卡本身吃不到收益或是陷阱),
+	// 限制直接体现在 res.V 中, 从而始终严格保持 res.Best == argmax(res.V)
+	byEst, byEff, nEst, nHard := -1, -1, 0, 0
 	for i, c := range cs {
 		if c.Ambig || c.Est <= 0 {
 			continue
@@ -617,13 +578,31 @@ func augThink(cs []augChoice, ctx augCtx, ally, enemy []int) thinkResult {
 		if byEst < 0 || c.Est > cs[byEst].Est {
 			byEst = i
 		}
+		effI := c.Est + parts[i].sticker
+		if byEff < 0 || effI > cs[byEff].Est+parts[byEff].sticker {
+			byEff = i
+		}
+	}
+	if byEff >= 0 && !parts[byEff].hard && parts[byEff].combo >= 0 {
+		effTop := cs[byEff].Est + parts[byEff].sticker
+		for i, c := range cs {
+			if i == byEff || c.Ambig || c.Est <= 0 {
+				continue
+			}
+			if c.Est+parts[i].sticker < effTop-0.03 && res.V[i] >= res.V[byEff] {
+				res.V[i] = res.V[byEff] - 0.0001
+				res.Adj[i] = res.V[i] - c.Est
+			}
+		}
+	}
+	best := -1
+	for i, c := range cs {
+		if c.Ambig || c.Est <= 0 {
+			continue
+		}
 		if best < 0 || res.V[i] > res.V[best] || (res.V[i] == res.V[best] && c.Est > cs[best].Est) {
 			best = i
 		}
-	}
-	// 情境修正最多推翻 3 个点的数据差(定性的社区标签/机制标注没有条件数据校准, 不能盖过明显的数据差)
-	if best >= 0 && byEst >= 0 && cs[best].Est < cs[byEst].Est-0.03 {
-		best = byEst
 	}
 	res.AllBad = nEst > 0 && nHard == nEst        // 三张都确实吃不到收益: 照数据推, 但界面要说明
 	if best >= 0 && byEst >= 0 && best != byEst { // 情境修正改变了推荐: 记下起决定作用的那一项(横幅/日志用)
@@ -729,16 +708,25 @@ func (p *adjParts) setNeeds(mark int, why string) {
 	}
 }
 
-// setCombo 社区多卡组合: 凑齐 神级 +3 / 强 +2 / 其它 +1, 只沾一张 +1, 陷阱 -3(单卡招牌的价值已经在本英雄的胜率里)
+// setCombo 社区多卡组合: 2~3 张真组合凑齐 神级 +3 / 强 +2 / 其它 +1, 沾一张 +1;
+// >=4 张大主题合集按主题协同折减(凑齐封顶 +1.2pp, 沾一张 +0.6pp); 陷阱 -3(单卡招牌已在本英雄胜率里)
 func (p *adjParts) setCombo(h comboHitT, why string) {
 	if !h.multi {
 		return
 	}
 	switch {
 	case h.strength > 0 && h.full:
-		p.combo = comboWindow[min(h.strength, 3)]
+		if h.size >= 4 {
+			p.combo = math.Min(comboWindow[min(h.strength, 3)], 0.012)
+		} else {
+			p.combo = comboWindow[min(h.strength, 3)]
+		}
 	case h.strength > 0:
-		p.combo = comboWindow[1]
+		if h.size >= 4 {
+			p.combo = 0.006
+		} else {
+			p.combo = comboWindow[1]
+		}
 	case h.strength < 0:
 		p.combo = -comboWindow[3]
 	}
@@ -796,8 +784,134 @@ func switchReason(b, a adjParts, aName string) (string, string) {
 
 func (a adjParts) needsGap(b adjParts) float64 { return b.needs - a.needs }
 
+// buildFinalItemNameMap 成装中文名 → 规范 ID(供 Step 3 与 poolAdjFunc 复用)
+func buildFinalItemNameMap(db *recoDB) map[string]string {
+	m := map[string]string{}
+	if db == nil {
+		return m
+	}
+	for id, it := range db.Items {
+		if it.Final && it.Canon == "" {
+			m[it.Name] = id
+		}
+	}
+	return m
+}
+
+// defaultCoreSet 英雄默认海克斯流派第一套核心装备集合(用于区分默认出装 vs 玩家已买/换路线, 避免重复计算)
+func defaultCoreSet(c *dbChamp) map[string]bool {
+	out := map[string]bool{}
+	if c == nil {
+		return out
+	}
+	if v := c.pickVariant("", true); v != nil && len(v.Core) > 0 {
+		for _, id := range v.Core[0].IDs {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// evalAugItemFit 评估第 3 步「和出装」的标记、情境修正分值与理由(augThink 与 poolAdjFunc 共用)
+func evalAugItemFit(db *recoDB, augID string, ka *kbAug, owned, plan, defCore map[string]bool, itemByName map[string]string) (mark int, adj float64, why string) {
+	allCand, buyCands := augItemCandidates(db, augID, itemByName)
+	if len(buyCands) == 0 {
+		if ka == nil {
+			return 9, 0, ""
+		}
+		return 0, 0, ""
+	}
+	// 任务已完成(已持有奖励装): 不再计入前提加减分
+	if rw := augQuestReward[augID]; rw != "" && owned[itemByName[rw]] {
+		return 0, 0, ""
+	}
+	var ownedID, planID, firstName string
+	for _, id := range allCand {
+		if owned[id] {
+			ownedID = id
+			break
+		}
+	}
+	for _, id := range buyCands {
+		if it := db.Items[id]; it != nil {
+			if firstName == "" {
+				firstName = it.Name
+			}
+			if plan[id] && planID == "" {
+				planID = id
+			}
+		}
+	}
+	switch {
+	case ownedID != "":
+		return 2, 0.005, "强化你已有的【" + db.Items[ownedID].Name + "】"
+	case planID != "" && !defCore[planID]:
+		return 2, 0.003, "强化你当前路线里的【" + db.Items[planID].Name + "】"
+	case planID != "":
+		// 仅在默认核心里且尚未购买: 已反映在本英雄历史胜率中, 只展示不重复加分(LOGIC.md §0.4)
+		return 1, 0, "强化你出装里的【" + db.Items[planID].Name + "】"
+	case firstName != "":
+		return -1, -0.005, "要【" + firstName + "】, 出装里没有"
+	case ka == nil:
+		return 9, 0, ""
+	}
+	return 0, 0, ""
+}
+
+var (
+	augCritConsumer = map[string]bool{"1048": true, "1077": true, "1080": true, "1092": true, "1118": true, "1328": true, "2010": true, "2016": true, "3018": true, "3123": true}
+	augOnhitSet     = map[string]bool{"1029": true, "2010": true, "2016": true, "3058": true, "3086": true}
+	augHPScaler     = map[string]bool{"1152": true, "2102": true, "3053": true, "3063": true}
+	augResistScaler = map[string]bool{"3049": true, "3263": true, "3264": true, "3265": true}
+	augResistGiver  = map[string]bool{"2076": true, "2138": true, "3263": true, "3264": true, "3265": true}
+	augManaScaler   = map[string]bool{"3051": true, "3059": true}
+	augHasteGiver   = map[string]bool{"1030": true, "2018": true}
+)
+
+// augSynergyHit 检查候选卡与已选海克斯之间的机制联动(含 4.0 暴击/特效/生命/双抗/法力/急速)
+func augSynergyHit(cardID string, ka *kbAug, picked []string, pickedKB []*kbAug) string {
+	if ka == nil || len(pickedKB) == 0 {
+		return ""
+	}
+	for idx, pk := range pickedKB {
+		pid := ""
+		if idx < len(picked) {
+			pid = picked[idx]
+		}
+		switch {
+		case hasTag(ka.Needs, "attacks") && (hasTag(pk.Gives, "attack_speed") || hasTag(pk.Gives, "crit")):
+			return "已选的加攻速/暴击, 这张靠普攻"
+		case (hasTag(ka.Needs, "crit") || augCritConsumer[cardID]) && hasTag(pk.Gives, "crit"):
+			return "已选的给暴击, 这张吃暴击收益"
+		case hasTag(ka.Gives, "crit") && (hasTag(pk.Needs, "crit") || augCritConsumer[pid]):
+			return "这张给暴击, 和已选暴击卡联动"
+		case (hasTag(ka.Gives, "attack_speed") || hasTag(ka.Gives, "crit")) && hasTag(pk.Needs, "attacks"):
+			return "这张加攻速/暴击, 已选的靠普攻"
+		case (augOnhitSet[cardID] || hasTag(ka.Gives, "onhit")) && (hasTag(pk.Gives, "attack_speed") || hasTag(pk.Gives, "onhit") || augOnhitSet[pid]):
+			return "和已选的攻速/攻击特效联动"
+		case (hasTag(ka.Gives, "attack_speed") || hasTag(ka.Gives, "onhit")) && augOnhitSet[pid]:
+			return "这张加攻速/特效, 放大已选特效卡"
+		case hasTag(ka.Gives, "haste") && (hasTag(pk.Needs, "abilities") || pid == "3060"):
+			return "这张加技能急速, 已选的吃技能急速"
+		case (hasTag(ka.Needs, "abilities") || cardID == "3060") && (hasTag(pk.Gives, "haste") || augHasteGiver[pid]):
+			return "已选的加技能急速, 这张吃技能收益"
+		case (hasTag(ka.Gives, "shield") || hasTag(ka.Gives, "heal")) && (hasTag(pk.Needs, "shield_giver") || hasTag(pk.Needs, "heal_giver")):
+			return "这张带护盾/治疗, 已选的强化它们"
+		case augHPScaler[cardID] && (hasTag(pk.Gives, "hp") || augHPScaler[pid]):
+			return "和已选的生命值成长卡联动"
+		case augResistScaler[cardID] && (hasTag(pk.Gives, "armor") || hasTag(pk.Gives, "mr") || augResistGiver[pid]):
+			return "和已选的双抗加成卡联动"
+		case augManaScaler[cardID] && (hasTag(pk.Gives, "mana") || pid == "3036"):
+			return "已选的给法力值, 这张按法力收益"
+		}
+	}
+	return ""
+}
+
+// poolAdjFunc 刷新卡池里每张卡的情境修正(与 augThink 统一口径: 吃不到收益/已选搭配/点名装备/阵容/社区组合)
 func poolAdjFunc(ctx augCtx) func(id string) float64 {
-	if ctx.champ == nil {
+	db := curDB()
+	if ctx.champ == nil || db == nil {
 		return nil
 	}
 	kc := kb.Champions[fmt.Sprint(ctx.champ.ID)]
@@ -809,21 +923,58 @@ func poolAdjFunc(ctx augCtx) func(id string) float64 {
 		items[id] = true
 	}
 	picked := map[string]bool{}
+	var pickedIDs []string
+	var pickedKB []*kbAug
 	pickedCrit := false
 	for _, p := range ctx.picked {
 		picked[p] = true
 		if k := kb.Augments[p]; k != nil {
+			pickedIDs = append(pickedIDs, p)
+			pickedKB = append(pickedKB, k)
 			pickedCrit = pickedCrit || hasTag(k.Gives, "crit")
 		}
 	}
+	itemByName := buildFinalItemNameMap(db)
+	defCore := defaultCoreSet(ctx.champ)
+	ac, ec := compOf(teamIDs(ctx.champ.ID, ctx.ally)), compOf(ctx.enemy)
+	if ec.known {
+		if th := session.LiveThreatSnap(); th != nil && (th.AP > 0 || th.AD > 0) {
+			ec.ap, ec.ad = th.AP, th.AD
+		}
+	}
+	et, ag := enemyTraits(ec), allyGaps(ac, ec)
+	round := currentAugRound()
 	return func(id string) float64 {
 		var p adjParts
-		if ka := kb.Augments[id]; ka != nil {
+		ka := kb.Augments[id]
+		if ka != nil {
 			m, _ := fitCard(ctx.champ, kc, ka, items, pickedCrit)
-			if e, ok := ctx.champ.AEst[id]; m <= -2 && ok && e[0] >= ctx.champ.ABase { // 和三选一第 1 步同一条: 数据显示拿它不差就不算硬伤
-				m = -1
+			// 与 augThink 第 1 步完全一致: 必须有真实样本(N>0)且含分轮修正后的估计 >= 英雄基准才降级硬伤
+			if m <= -2 {
+				nSamp := int(ctx.champ.AWR[id][1]) + int(ctx.champ.MWR[id][1])
+				if e, ok := ctx.champ.AEst[id]; ok && nSamp > 0 && clampP(e[0]+stageAdj(db.Augments[id], round)) >= ctx.champ.ABase {
+					m = -1
+				}
 			}
 			p.setNeeds(m, "")
+			if augSynergyHit(id, ka, pickedIDs, pickedKB) != "" && p.soft < 0.006 {
+				p.soft += 0.003
+			}
+			for _, g := range ka.GoodVs {
+				if _, ok := et[g]; ok && p.soft < 0.006 {
+					p.soft += 0.003
+					break
+				}
+			}
+			for _, g := range ka.TeamAdds {
+				if _, ok := ag[g]; ok && p.soft < 0.006 {
+					p.soft += 0.003
+					break
+				}
+			}
+		}
+		if _, iv, _ := evalAugItemFit(db, id, ka, ctx.owned, ctx.plan, defCore, itemByName); iv != 0 {
+			p.item = iv
 		}
 		p.setCombo(comboFor(ctx.champ, id, picked), "")
 		return p.total()
@@ -836,6 +987,7 @@ type comboHitT struct {
 	strength int      // 神级 3 / 强 2 / 黑科技或没标签 1 / 陷阱 -1 / 0 没有
 	tag      string   // 中文标签
 	with     []string // 已选里的组合成员(「名字」)
+	size     int      // 组合总卡数(>=4 张大主题合集折减上限)
 	multi    bool     // 多卡组合, 且已选里至少有一张其它成员
 	full     bool     // 已选里有足够的其它成员(两张的组合凑齐; 更大的组合至少两张): 才按组合的窗口改推, 否则只按 1 个点
 	single   bool     // 单卡组合(本英雄的招牌海克斯), 只显示不改推
@@ -899,7 +1051,7 @@ func comboFor(c *dbChamp, card string, picked map[string]bool) comboHitT {
 		if len(with) == 0 || s == 0 {
 			continue
 		}
-		h := comboHitT{strength: s, tag: tag, with: with, multi: true, full: len(with) >= min(len(cb.Augs)-1, 2)}
+		h := comboHitT{strength: s, tag: tag, with: with, size: len(cb.Augs), multi: true, full: len(with) >= min(len(cb.Augs)-1, 2)}
 		if s < 0 {
 			if trap == nil {
 				trap = &h

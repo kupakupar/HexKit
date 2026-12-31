@@ -64,7 +64,7 @@ func TestItemPlanStyle(t *testing.T) {
 				continue
 			}
 			names = append(names, itemName(r.ID))
-			if len(names) <= 3 && !curDB().Items[r.ID].Boots && itemDefShare(r.ID) >= 0.5 {
+			if len(names) <= 3 && !curDB().Items[r.ID].Boots && (itemDefShare(r.ID) >= 0.5 || itemIsSelfProtect(r.ID, curDB().Items[r.ID])) {
 				n++
 			}
 		}
@@ -132,5 +132,43 @@ func TestItemPlanStyleFewLeft(t *testing.T) {
 		if p := computeItemPlan(); p == nil {
 			t.Fatalf("没有计划: %v", items)
 		}
+	}
+}
+
+// 时长归一 + 前排实时阵亡门槛: 单场 30 分钟长局不应主导 5 场 10 分钟局; 前排 4 死/均 2.5 不误拉稳健
+func TestStyleDurationNormAndFrontlineGate(t *testing.T) {
+	setDB(recoLoadDB())
+	if curDB() == nil {
+		t.Skip("没有推荐库")
+	}
+	setBuildStyleForTest("")
+	// 5 场 10 分钟局: 我 2 死, 同职业 5 死(每10分比值远 < 1); 1 场 30 分钟局: 我 18 死, 同职业 15 死
+	// 未按时长归一时总死 28 vs 40 (0.70); 按每10分归一后我 10+6=16 vs 25+5=30 (0.53), 不被单场长局大幅拉偏
+	var gs []styleGame
+	for i := 0; i < 5; i++ {
+		gs = append(gs, styleGame{ID: int64(i + 1), Class: "mage", Deaths: 2, Minutes: 10, Others: []styleOther{{"mage", 5}}})
+	}
+	gs = append(gs, styleGame{ID: 6, Class: "mage", Deaths: 18, Minutes: 30, Others: []styleOther{{"mage", 15}}})
+	rho, why := styleFromHistory(gs)
+	if rho < 0.30 {
+		t.Errorf("按每 10 分钟归一后 5 场低死应显著偏激进(>=0.30): rho=%.3f %s", rho, why)
+	}
+	// 前排坦克(阿木木 32) 开局 8 分钟死 4 次(全场均 2.5, 比值 1.6): 不应触发 -0.3; 后排(拉克丝 99) 同数据应触发
+	styleState.Lock()
+	origGames, origLoaded := styleState.games, styleState.loaded
+	styleState.games, styleState.loaded = nil, true
+	styleState.Unlock()
+	defer func() {
+		styleState.Lock()
+		styleState.games, styleState.loaded = origGames, origLoaded
+		styleState.Unlock()
+	}()
+	rTank, _ := buildStyleFor(champByID(32), 4, 2.5, 480)
+	rMage, _ := buildStyleFor(champByID(99), 4, 2.5, 480)
+	if rTank != 0 {
+		t.Errorf("前排 4 死/均 2.5(1.6x) 不应被误拉稳健: %.2f", rTank)
+	}
+	if rMage > -0.25 {
+		t.Errorf("后排 4 死/均 2.5(1.6x) 应拉向稳健: %.2f", rMage)
 	}
 }

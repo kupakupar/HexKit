@@ -66,7 +66,8 @@ func noteScreen(ids []string) int {
 		switch {
 		case len(augScreens.screens) == 0 || room: // 新的一屏(连带之前暂放的)
 			if len(augScreens.screens) == 0 {
-				augScreens.reliable = gt > 0 && gt <= 90
+				// 开局 90 秒内, 或局内接口稍晚起来但等级仍在 6 级以内(第 2 屏 7 级还没解锁)都算可靠第 1 屏
+				augScreens.reliable = (gt > 0 && gt <= 90) || (gt > 0 && gt <= 180 && lvl > 0 && lvl <= 6)
 			}
 			scr := map[string]bool{}
 			if inPend {
@@ -98,13 +99,13 @@ func noteScreen(ids []string) int {
 	}
 	r := idx + 1
 	maxR := 4
-	if headlinerNow() == "Worlds" {
+	if b := headlinerNow(); b == "Worlds" || b == "KDA" {
 		maxR = 5
 	}
 	if !augScreens.reliable || r > maxR || (lvl > 0 && r > roundsUnlocked(lvl)) {
 		return 0
 	}
-	return min(r, 4) // 超级粉丝 21 级第 5 屏分轮修正按第 4 屏算, 且首帧稳定不跳变
+	return min(r, 4) // 超级粉丝 21 级 / K/DA 集齐 4 小卡的第 5 屏分轮修正按第 4 屏算, 且首帧稳定不跳变
 }
 
 func roundsUnlocked(level int) int {
@@ -114,10 +115,28 @@ func roundsUnlocked(level int) int {
 			n++
 		}
 	}
-	if level >= 21 && headlinerNow() == "Worlds" {
-		n++
+	switch headlinerNow() {
+	case "Worlds":
+		if level >= 21 {
+			n++
+		}
+	case "KDA":
+		if level >= 3 { // K/DA 集齐 4 张小卡可额外触发一屏, 允许超出当前等级常规上限 1 屏
+			n++
+		}
 	}
 	return n
+}
+
+// currentAugRound 返回本局当前可靠的第几屏(1..4; 不可靠或未开始返回 0), 供心之钢贴纸按轮次微调用
+func currentAugRound() int {
+	game := session.GameID()
+	augScreens.Lock()
+	defer augScreens.Unlock()
+	if game == 0 || augScreens.game != game || !augScreens.reliable || len(augScreens.screens) == 0 {
+		return 0
+	}
+	return min(len(augScreens.screens), 4)
 }
 
 // seenAugs 本局出现过的卡(刷新时不会再抽到)
