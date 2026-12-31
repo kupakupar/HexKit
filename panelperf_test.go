@@ -41,3 +41,37 @@ func TestPanelRenderTime(t *testing.T) {
 		}
 	}
 }
+
+// TestPanelTabsRenderTime 验证三页签(选人/图鉴速查/复盘诊断)与快捷设置抽屉的渲染耗时
+func TestPanelTabsRenderTime(t *testing.T) {
+	setDB(recoLoadDB())
+	session.setForTest(func(st *sessionState) {
+		st.phase, st.myChamp, st.gameMode, st.queueID = "ChampSelect", 245, "KIWI", 3270
+		st.bench, st.benchOn = []benchChamp{{ID: 777}, {ID: 157}, {ID: 103}, {ID: 222}}, true
+	})
+	defer func() {
+		panel.tab, panel.scrollY, panel.settingsOpen, panel.compareVariants = panelTabSelect, 0, false, false
+		panelBrowse.mode, panelBrowse.selectedChamp, panelBrowse.selectedAug = 0, 0, ""
+	}()
+	cases := []struct {
+		name  string
+		setup func()
+	}{
+		{"选人页+对比", func() { panel.tab, panel.settingsOpen, panel.compareVariants = panelTabSelect, false, true }},
+		{"图鉴-英雄列表", func() { panel.tab, panel.settingsOpen, panelBrowse.mode, panelBrowse.selectedChamp = panelTabBrowse, false, 0, 0 }},
+		{"图鉴-海克斯列表", func() { panel.tab, panel.settingsOpen, panelBrowse.mode, panelBrowse.selectedAug = panelTabBrowse, false, 1, "" }},
+		{"复盘诊断页", func() { panel.tab, panel.settingsOpen = panelTabReview, false }},
+		{"快捷设置抽屉", func() { panel.settingsOpen = true }},
+	}
+	for _, tc := range cases {
+		panel.scrollY = 0
+		tc.setup()
+		t0 := time.Now()
+		cv, hits := drawPanel(takePanelSnap(), 1.5, "", false, "")
+		elapsed := time.Since(t0)
+		t.Logf("%s: %v (%dx%d, %d 热点, maxScroll=%d)", tc.name, elapsed.Round(time.Millisecond), cv.w, cv.h, len(hits), panel.maxScroll)
+		if cv == nil || cv.w <= 0 || cv.h <= 0 {
+			t.Fatalf("%s 渲染为空", tc.name)
+		}
+	}
+}

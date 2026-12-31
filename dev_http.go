@@ -42,7 +42,16 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 		})
 
 	case "state":
-		writeJSON(w, 200, recoStateJSON())
+		st := recoStateJSON()
+		st["panelTab"] = panelTabName()
+		st["settingsOpen"] = panelSettingsOpen()
+		if cid, ok := st["myChamp"].(int); ok && cid > 0 {
+			st["prefs"] = getChampPrefs(cid)
+		}
+		writeJSON(w, 200, st)
+
+	case "review": // 只读: 本机复盘统计与运行期健康诊断
+		writeJSON(w, 200, currentReviewSummary())
 
 	case "build":
 		champ := resolveChamp(q.Get("champ"))
@@ -113,7 +122,54 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 			liveOK:    q.Get("live") != "",
 			augPicked: picked,
 		})
-		writeJSON(w, 200, map[string]any{"ok": true})
+		// 可选离线预览参数: 面板页签、设置抽屉、流派对比、图鉴定位与单英雄偏好(线程安全写入)
+		if tab := q.Get("tab"); tab != "" {
+			panelSetTabByName(tab)
+		}
+		if q.Has("settings") || q.Has("compare") {
+			panelStateUpdate(func(st *panelUIState) {
+				if q.Has("settings") {
+					st.settingsOpen = q.Get("settings") == "1" || q.Get("settings") == "true"
+					st.scrollY = 0
+				}
+				if q.Has("compare") {
+					st.compareVariants = q.Get("compare") == "1" || q.Get("compare") == "true"
+				}
+			})
+		}
+		if q.Has("browseMode") || q.Has("browseChamp") || q.Has("browseAug") {
+			browseUpdate(func(b *panelBrowseState) {
+				switch q.Get("browseMode") {
+				case "champ":
+					b.mode = 0
+				case "aug":
+					b.mode = 1
+				}
+				if bc := q.Get("browseChamp"); bc != "" {
+					if c := resolveChamp(bc); c != nil {
+						b.mode = 0
+						b.selectedChamp = c.ID
+					}
+				}
+				if ba := q.Get("browseAug"); ba != "" {
+					b.mode = 1
+					b.selectedAug = ba
+				}
+			})
+		}
+		if me > 0 {
+			if q.Has("lockVariant") {
+				_ = setChampLockVariant(me, q.Get("lockVariant"))
+			}
+			if q.Has("prefBoot") {
+				_ = setChampPrefBoot(me, q.Get("prefBoot"))
+			}
+			if bi := q.Get("banItem"); bi != "" {
+				_, _ = toggleChampBanItem(me, bi)
+			}
+		}
+		panelInvalidate()
+		writeJSON(w, 200, map[string]any{"ok": true, "panelTab": panelTabName()})
 
 	default:
 		writeJSON(w, 404, map[string]any{"error": "unknown endpoint"})

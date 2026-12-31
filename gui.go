@@ -201,6 +201,8 @@ const (
 	cmdStyleBal
 	cmdStyleSafe
 	cmdRequeue
+	cmdRequeueARAM
+	cmdHideWinRate
 	cmdQuit
 )
 
@@ -253,6 +255,7 @@ func trayMenu() {
 	sep()
 	add(cmdItems, "局内装备推荐(左侧)", !f.NoItems)
 	add(cmdAug, "海克斯三选一标注", !f.NoOverlay)
+	add(cmdHideWinRate, "合规仅显示档位(隐藏胜率)", f.HideWinRate)
 	add(cmdRelic, "血包计时(小地图)", !f.NoRelic)
 	add(cmdBorderless, "强制无边框(游戏需设为窗口模式)", f.ForceBorderless)
 	sep()
@@ -264,7 +267,8 @@ func trayMenu() {
 	sep()
 	add(cmdAccept, "自动接受对局", f.Accept)
 	add(cmdAutoOpen, "对局结束自动开箱", f.AutoOpen)
-	add(cmdRequeue, "对局结束自动回房间并开始下一局(单排)", f.AutoRequeue)
+	add(cmdRequeue, "对局结束自动回房间并开始下一局(海克斯单排)", f.AutoRequeue)
+	add(cmdRequeueARAM, "普通大乱斗(450)自动回房间开下一局(单排)", f.AutoRequeueARAM)
 	add(cmdReroll, "弱势英雄自动摇骰子", f.Reroll)
 	add(cmdOpenLoot, "立即开箱(钥匙碎片+宝箱)", false)
 	sep()
@@ -295,11 +299,15 @@ func trayMenu() {
 		setFlag(func(f *lcuAutoFlags) { f.NoItems = !f.NoItems })
 	case cmdAug:
 		setFlag(func(f *lcuAutoFlags) { f.NoOverlay = !f.NoOverlay })
+	case cmdHideWinRate:
+		setFlag(func(f *lcuAutoFlags) { f.HideWinRate = !f.HideWinRate })
+		panelInvalidate()
 	case cmdRelic:
 		setFlag(func(f *lcuAutoFlags) { f.NoRelic = !f.NoRelic })
 	case cmdStyleAuto, cmdStyleAggr, cmdStyleBal, cmdStyleSafe:
 		v := map[int]string{cmdStyleAuto: "", cmdStyleAggr: "aggr", cmdStyleBal: "bal", cmdStyleSafe: "safe"}[int(cmd)]
 		setFlag(func(f *lcuAutoFlags) { f.BuildStyle = v })
+		panelInvalidate()
 	case cmdBorderless:
 		on := !f.ForceBorderless
 		setFlag(func(f *lcuAutoFlags) { f.ForceBorderless = on })
@@ -310,6 +318,8 @@ func trayMenu() {
 		setFlag(func(f *lcuAutoFlags) { f.AutoOpen = !f.AutoOpen })
 	case cmdRequeue:
 		setFlag(func(f *lcuAutoFlags) { f.AutoRequeue = !f.AutoRequeue })
+	case cmdRequeueARAM:
+		setFlag(func(f *lcuAutoFlags) { f.AutoRequeueARAM = !f.AutoRequeueARAM })
 	case cmdReroll:
 		setFlag(func(f *lcuAutoFlags) { f.Reroll = !f.Reroll })
 	case cmdOpenLoot:
