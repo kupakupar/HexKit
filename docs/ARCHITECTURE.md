@@ -34,12 +34,12 @@ internal/dbpub               (Ed25519 签名/验签；ParsePublicKeys 严格模�
 
 | 分层 | 代表文件 | 职责说明 |
 | --- | --- | --- |
-| **入口与传输层** | `main.go`, `dev_http.go`, `imgproxy.go` | CLI 参数、单实例互斥、HTTP `guard`、统一 JSON 响应输出 `writeJSON`、`/reco/*`、`/aug/*`、`/img/*` |
-| **会话状态与推荐数据** | `session.go`, `db.go`, `reco.go`, `itemplan.go`, `style.go`, `live.go`, `decisions.go` | `matchSession` 唯一权威状态快照、内嵌/外置库加载（`//go:embed reco_db.json`）、阵容与出装推荐计算 |
-| **识别与局内跟踪** | `aug_match.go`, `augrec.go`, `augtrack.go`, `augthink.go`, `auground.go`, `augocr.go`, `headliner.go`, `heartsteel.go`, `pentaui.go`, `relic.go`, `tabboard.go`, `tabrelic.go` | 海克斯模板库（`//go:embed assets`）、多卡 ZNCC/OCR 匹配、识别状态机、血包学习与计时、计分板追踪 |
-| **LCU 与自动化** | `lcu.go`, `lcufeat.go`, `actions.go`, `autorequeue.go`, `borderless.go` | 本地客户端 WebSocket/REST 监听、自动配置（`lcuAuto`）、符文/召唤师技能/战利品操作 |
-| **更新与远端校验** | `appupdate.go`, `dbremote.go`, `dbupdate.go` | 客户端自更新与推荐库增量更新、`parseTrustedKeys` 逐条公钥容错与 `logf` 诊断 |
-| **Win32 与 UI 覆盖层** | `win32.go`, `capture.go`, `ocr.go`, `gui.go`, `gui_panel.go`, `gui_draw.go`, `gui_gamewin.go`, `gui_items_overlay.go`, `gui_aug_overlay.go` | Win32 DLL 调用与热键循环 `watchGlobalHotkey`、GDI32 抓屏、无依赖自绘主面板与两套透明穿透覆盖层 |
+| **入口与传输层** | `main.go`, `dev_http.go`, `imgproxy.go` | CLI 参数、单实例互斥、HTTP `guard`、统一 JSON 响应输出 `writeJSON`、`/reco/*`（含 `/reco/review`）、`/aug/*`、`/img/*` |
+| **会话状态与推荐数据** | `session.go`, `db.go`, `dbfresh.go`, `reco.go`, `comp_role.go`, `userprefs.go`, `itemplan.go`, `itemplan_{aug,dir,excl,threat}.go`, `style.go`, `live.go`, `decisions.go`, `review_stats.go` | `matchSession` 唯一权威状态快照、内嵌/外置库加载（`//go:embed reco_db.json`，`GenVersion = 6`）、全量职责/出装/互斥/威胁与复盘健康聚合、单英雄本机自定义偏好持久化 |
+| **识别与局内跟踪** | `aug_match.go`, `augrec.go`, `augtrack.go`, `augthink.go`, `auground.go`, `augocr.go`, `bandadvice.go`, `deathrecap.go`, `headliner.go`, `heartsteel.go`, `pentaui.go`, `relic.go`, `tabboard.go`, `tabrelic.go` | 海克斯模板库（`//go:embed assets`）、多卡 ZNCC/OCR 匹配、识别状态机、三路乐队补认与 5 屏轮次、血包学习与左手小地图判定、阵亡死亡回顾底边检测、计分板全场 10 人保守追踪 |
+| **LCU 与自动化** | `lcu.go`, `lcufeat.go`, `actions.go`, `autorequeue.go`, `borderless.go` | 本地客户端 WebSocket/REST 监听、自动配置（`lcuAuto`，全部写账号开关默认关，含海克斯/普通大乱斗 450 单排续局）、符文/召唤师技能/战利品操作 |
+| **更新与远端校验** | `appupdate.go`, `dbremote.go`, `dbupdate.go` | 客户端自更新与推荐库增量更新（`db-v6` / `db-v6-cdn`）、`parseTrustedKeys` 逐条公钥容错与 `logf` 诊断 |
+| **Win32 与 UI 覆盖层** | `win32.go`, `capture.go`, `ocr.go`, `gui.go`, `gui_panel.go`, `gui_panel_browse.go`, `gui_panel_review.go`, `gui_draw.go`, `gui_gamewin.go`, `gui_items_overlay.go`, `gui_aug_overlay.go`, `augthink_view.go` | Win32 DLL 调用与 F8/F9 全局热键循环 `watchGlobalHotkey`、GDI32 抓屏、无依赖自绘三页签主面板（选人/图鉴/复盘）与两套透明穿透覆盖层（支持合规隐胜率与透明度/缩放） |
 
 ## 4. 状态所有权与锁顺序约定
 
@@ -50,9 +50,11 @@ internal/dbpub               (Ed25519 签名/验签；ParsePublicKeys 严格模�
    - **严格单向锁序**：
      - `dbUpd.mu -> session.mu`（`SwapDBIfIdle`）
      - `session.variantSaveMu -> session.mu`（`SelectVariant` / `SelectCurrentModeVariant`，磁盘原子写严格在 `session.mu` 外执行）
+     - `userPrefs.saveMu -> userPrefs.mu`（`userprefs.go` 的 `updateChampPrefs` 统一串行化读改写与 `atomicfile.WriteJSON` 落盘）
 2. **模块私有全局归属**：
    - `lcuAuto` 仅归属 `lcufeat.go`；`augState`、`scanBusy` 仅归属 `augrec.go`；`augGeo`、`augGeoMu` 仅归属 `aug_match.go`；`calib` 仅归属 `dev_http.go`；`devFakeGame`（原子开关）仅归属 `gui_gamewin.go`。
    - `relic` 仅归属 `relic.go`；`relicLoad` 与 `relicPersist` 严格在 `relic.mu` 之外执行，写盘通过独立 `relicSaveMu` 与单调递增 `saveSeq` 串行落盘，不阻塞 GUI 消息线程中的 `relicLabels()`。
+   - `gui_panel_browse.go`、`gui_panel_review.go`、`comp_role.go`、`userprefs.go`、`deathrecap.go`、`review_stats.go`、`augthink_view.go` 及全部 `itemplan_*.go` 纯逻辑/纯自绘模块均纳入 `TestArchLayerIsolation`，严格禁止导入 `net/http`、`syscall` 或 `unsafe`。
 
 ## 5. 机器可执行架构守卫（`arch_test.go`）
 
