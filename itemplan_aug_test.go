@@ -68,16 +68,35 @@ func TestItemPlanAug(t *testing.T) {
 	if p := plan(777, "1205"); !strings.Contains(strings.Join(p.Adjust, ""), "没有法强出装数据") {
 		t.Errorf("亚恒拿物理转魔法应提示没有法强出装: %q", p.Adjust)
 	}
-	// 卡莎(有法强流派, 没手动选过) + 物理转魔法 → 换法强流派
-	if p := plan(145, "1205"); !strings.Contains(p.Src, "极地大乱斗统计 · 法术") || !strings.Contains(strings.Join(p.Adjust, ""), "改用") {
-		t.Errorf("卡莎拿物理转魔法应换法强流派: %s %q", p.Src, p.Adjust)
+	// 默认物理流派且有法强流派的英雄(如伊泽瑞尔/萨科/卡特等): 没手动选过 + 物理转魔法 → 换法强流派; 手动选过则不覆盖只提示
+	var adWithAP int
+	for _, c := range db.Champions {
+		mv := c.pickVariant("", true)
+		if mv == nil || mv.Mode != "mayhem" || variantDmgType(c, mv) != "ad" {
+			continue
+		}
+		for _, vv := range c.variantsFor(true) {
+			if variantDmgType(c, vv) == "ap" {
+				adWithAP = c.ID
+				break
+			}
+		}
+		if adWithAP != 0 {
+			break
+		}
+	}
+	if adWithAP == 0 {
+		t.Fatalf("推荐库里找不到默认物理且带法强流派的双修英雄")
+	}
+	if p := plan(adWithAP, "1205"); !strings.Contains(p.Src, "极地大乱斗统计 · 法术") || !strings.Contains(strings.Join(p.Adjust, ""), "改用") {
+		t.Errorf("物理流派英雄(%d)拿物理转魔法应换法强流派: %s %q", adWithAP, p.Src, p.Adjust)
 	}
 	// 手动选过流派: 不覆盖, 只提示
 	session.setForTest(func(st *sessionState) {
-		st.variant[variantKey(145, true)] = "mayhem"
+		st.variant[variantKey(adWithAP, true)] = "mayhem"
 	})
-	if p := plan(145, "1205"); !strings.HasPrefix(p.Src, "海克斯实战统计") || !strings.Contains(strings.Join(p.Adjust, ""), "可在面板换") {
-		t.Errorf("手动选过流派不该被覆盖: %s %q", p.Src, p.Adjust)
+	if p := plan(adWithAP, "1205"); !strings.HasPrefix(p.Src, "海克斯实战统计") || !strings.Contains(strings.Join(p.Adjust, ""), "可在面板换") {
+		t.Errorf("手动选过流派(%d)不该被覆盖: %s %q", adWithAP, p.Src, p.Adjust)
 	}
 	session.setForTest(func(st *sessionState) {
 		st.variant = map[int]string{}

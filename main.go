@@ -23,7 +23,7 @@ import (
 )
 
 // appVersion 程序版本(发给别人时用来对版本; 改了功能就改它)
-const appVersion = "2026.11.27.1"
+const appVersion = "2026.12.31.1"
 
 var (
 	flagNoWindow = flag.Bool("no-window", false, "不开界面(只跑引擎, 调试用)")

@@ -60,11 +60,11 @@ func TestItemPlanFollowsBuild(t *testing.T) {
 	if next := todo(p, 2); !(contains(next, "巨型九头蛇") || contains(next, "霸王血铠")) {
 		t.Errorf("心之钢之后应接同一套: %v", next)
 	}
-	// 先出了斯特拉克: 走 焚天/九头蛇/挺进 那几套
-	p = plan(240, []int{id("斯特拉克的挑战护手")})
-	show("克烈 斯特拉克", p)
+	// 先出了非心之钢战士核心装(如挺进破坏者): 应切到 挺进破坏者/焚天/死舞 战士套, 不该推心之钢
+	p = plan(240, []int{id("挺进破坏者")})
+	show("克烈 挺进破坏者", p)
 	if next := todo(p, 2); contains(next, "心之钢") {
-		t.Errorf("斯特拉克之后不该先推心之钢: %v", next)
+		t.Errorf("挺进破坏者之后不该先推心之钢: %v", next)
 	}
 	// 卡莎(145): 纳什之牙在数据里属于攻速特效那套(海妖杀手+鬼索+纳什), 跟数据走
 	p = plan(145, []int{id("纳什之牙")})

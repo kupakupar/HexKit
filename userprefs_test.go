@@ -111,10 +111,10 @@ func TestUserPrefsPersistenceAndItemPlan(t *testing.T) {
 		seenGrp := map[string]string{}
 		for _, r := range pl.Rows {
 			if banID != "" && r.State != "owned" && r.ID == banID {
-				// 除非它本身在核心三件里
+				// 除非它本身在默认选中的核心三件里(styleCore 按场次选核心)
 				inCore := false
 				if v := c.pickVariant("", true); v != nil && len(v.Core) > 0 {
-					for _, cid := range v.Core[0].IDs {
+					for _, cid := range styleCore(v, 0) {
 						inCore = inCore || cid == banID
 					}
 				}

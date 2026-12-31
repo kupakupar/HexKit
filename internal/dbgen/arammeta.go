@@ -315,11 +315,13 @@ func arammetaMayhemVariant(db *outDB, c *outChamp, b *amBuildData, patch string)
 	groups := append([]amClusterGroup(nil), b.Groups...)
 	sort.SliceStable(groups, func(i, j int) bool { return groups[i].G > groups[j].G })
 	seenCore := map[string]bool{}
-	var primaryOpts []amClusterOpt
+	type coreCand struct {
+		row     statRow
+		opts    []amClusterOpt
+		baseLen int
+	}
+	var coreCands []coreCand
 	for _, grp := range groups {
-		if len(v.Core) >= 3 {
-			break
-		}
 		if grp.G < 20 || !finite(grp.G, grp.WR, grp.Pick) {
 			continue
 		}
@@ -362,14 +364,27 @@ func arammetaMayhemVariant(db *outDB, c *outChamp, b *amBuildData, patch string)
 			continue
 		}
 		seenCore[k] = true
-		v.Core = append(v.Core, statRow{IDs: ids, Games: rowG, PR: rowPR, WR: rowWR})
-		if len(v.Core) == 1 {
-			primaryOpts = validOpts
+		coreCands = append(coreCands, coreCand{
+			row:     statRow{IDs: ids, Games: rowG, PR: rowPR, WR: rowWR},
+			opts:    validOpts,
+			baseLen: len(baseIDs),
+		})
+	}
+	// 按最终三件套场次降序, 确保 Core[0] 始终是最高场次核心(与运行期 styleCore 口径一致)
+	sort.SliceStable(coreCands, func(i, j int) bool { return coreCands[i].row.Games > coreCands[j].row.Games })
+	var primaryOpts []amClusterOpt
+	for i, cc := range coreCands {
+		if i >= 3 {
+			break
+		}
+		v.Core = append(v.Core, cc.row)
+		if i == 0 {
+			primaryOpts = cc.opts
 			startIdx := 0
-			if len(baseIDs) < 3 && len(validOpts) > 0 {
+			if cc.baseLen < 3 && len(cc.opts) > 0 {
 				startIdx = 1 // 第 0 项已进 Core[0] 第三件, 其余作备选/第四件
 			}
-			for _, o := range validOpts[startIdx:] {
+			for _, o := range cc.opts[startIdx:] {
 				if len(v.Next) >= 4 {
 					break
 				}

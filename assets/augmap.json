@@ -695,18 +695,6 @@
   "name": "尊我为王",
   "rarity": "prismatic"
  },
- "1339": {
-  "icon": "augicons/1339.png",
-  "iconKey": "laseheal_large",
-  "name": "激光治疗",
-  "rarity": "prismatic"
- },
- "1342": {
-  "icon": "augicons/1342.png",
-  "iconKey": "snowballupgrade_large",
-  "name": "雪球扭蛋机",
-  "rarity": "gold"
- },
  "1344": {
   "icon": "augicons/1344.png",
   "iconKey": "finalform_large",
@@ -747,12 +735,6 @@
   "icon": "augicons/1361.png",
   "iconKey": "quest_voidimmolation_large",
   "name": "艾卡西亚的陷落",
-  "rarity": "prismatic"
- },
- "1372": {
-  "icon": "augicons/1372.png",
-  "iconKey": "babykitty_large",
-  "name": "小猫咪找妈妈",
   "rarity": "prismatic"
  },
  "1373": {
@@ -809,12 +791,6 @@
   "name": "神圣雪球",
   "rarity": "prismatic"
  },
- "1400": {
-  "icon": "augicons/1400.png",
-  "iconKey": "nightstalking_large",
-  "name": "最终都市列车",
-  "rarity": "gold"
- },
  "1401": {
   "icon": "augicons/1401.png",
   "iconKey": "growthspurt_large",
@@ -839,28 +815,10 @@
   "name": "属性！",
   "rarity": "silver"
  },
- "1406": {
-  "icon": "augicons/1406.png",
-  "iconKey": "grandmaschilioil_large",
-  "name": "祖母的辣椒油",
-  "rarity": "gold"
- },
- "1409": {
-  "icon": "augicons/1409.png",
-  "iconKey": "poroblast_large",
-  "name": "魄罗爆破手",
-  "rarity": "gold"
- },
  "1413": {
   "icon": "augicons/1413.png",
   "iconKey": "stuckinherewithme_large",
   "name": "和我一起困在这里",
-  "rarity": "prismatic"
- },
- "1414": {
-  "icon": "augicons/1414.png",
-  "iconKey": "orbitallaser_large",
-  "name": "卡皮巴拉空投",
   "rarity": "prismatic"
  },
  "1415": {
@@ -887,23 +845,11 @@
   "name": "舞会女王",
   "rarity": "prismatic"
  },
- "1424": {
-  "icon": "augicons/1424.png",
-  "iconKey": "missingping_large",
-  "name": "？？？",
-  "rarity": "prismatic"
- },
  "1996": {
   "icon": "augicons/1996.png",
   "iconKey": "upgradesheen_large",
   "name": "升级：耀光",
   "rarity": "gold"
- },
- "2003": {
-  "icon": "augicons/2003.png",
-  "iconKey": "poroking_large",
-  "name": "魄罗之王的弹跳",
-  "rarity": "prismatic"
  },
  "2004": {
   "icon": "augicons/2004.png",
@@ -1473,90 +1419,6 @@
   "icon": "augicons/3265.png",
   "iconKey": "fortified_large",
   "name": "坚不可破",
-  "rarity": "silver"
- },
- "7001": {
-  "icon": "augicons/7001.png",
-  "iconKey": "upgrade_zzrotportal",
-  "name": "升级：兹若特传送门",
-  "rarity": "silver"
- },
- "7002": {
-  "icon": "augicons/7002.png",
-  "iconKey": "dont_stop_cleaving",
-  "name": "黑切联盟",
-  "rarity": "gold"
- },
- "7003": {
-  "icon": "augicons/7003.png",
-  "iconKey": "do_or_die",
-  "name": "或杀或死",
-  "rarity": "prismatic"
- },
- "7004": {
-  "icon": "augicons/7004.png",
-  "iconKey": "drink_up",
-  "name": "一饮而尽",
-  "rarity": "silver"
- },
- "7005": {
-  "icon": "augicons/7005.png",
-  "iconKey": "haste_makes_waste",
-  "name": "欲速则不达",
-  "rarity": "prismatic"
- },
- "7006": {
-  "icon": "augicons/7006.png",
-  "iconKey": "stabby_stabby",
-  "name": "又快又狠",
-  "rarity": "silver"
- },
- "7007": {
-  "icon": "augicons/7007.png",
-  "iconKey": "upgrade_deathfire",
-  "name": "升级：冥火之拥",
-  "rarity": "gold"
- },
- "7009": {
-  "icon": "augicons/7009.png",
-  "iconKey": "upgrade_innervating",
-  "name": "升级：激发之匣",
-  "rarity": "gold"
- },
- "7010": {
-  "icon": "augicons/7010.png",
-  "iconKey": "fs_heart_steal",
-  "name": "时光发条：心之钢",
-  "rarity": "gold"
- },
- "7011": {
-  "icon": "augicons/7011.png",
-  "iconKey": "do_or_die",
-  "name": "真正的永恒",
-  "rarity": "prismatic"
- },
- "7012": {
-  "icon": "augicons/7012.png",
-  "iconKey": "do_or_die",
-  "name": "海克斯核心",
-  "rarity": "prismatic"
- },
- "7013": {
-  "icon": "augicons/7013.png",
-  "iconKey": "spiritualpurification_large",
-  "name": "主玩打野之精魄",
-  "rarity": "gold"
- },
- "7014": {
-  "icon": "augicons/7014.png",
-  "iconKey": "stabby_stabby",
-  "name": "拱火诱饵",
-  "rarity": "silver"
- },
- "7015": {
-  "icon": "augicons/7015.png",
-  "iconKey": "stabby_stabby",
-  "name": "召唤师的游猎",
   "rarity": "silver"
  }
 }
