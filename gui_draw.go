@@ -319,8 +319,13 @@ func getIcon(src string, size int) *scaledImg {
 	return s
 }
 
+var skipAsyncIcons bool // 单测离线模式: 跳过后台图标下载/读盘, 避免并发写入 t.TempDir()/imgcache 导致清理竞态
+
 // iconLoadDueLocked 这张图该不该(再)去加载: 没在加载, 且没失败过或离上次失败够久(20 秒、40 秒…最多 5 分钟)。调用方持 imgCache 锁
 func iconLoadDueLocked(src string) bool {
+	if skipAsyncIcons {
+		return false
+	}
 	if imgCache.loading[src] {
 		return false
 	}
