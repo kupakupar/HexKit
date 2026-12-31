@@ -152,3 +152,145 @@ func TestItemsLayoutSticky(t *testing.T) {
 	}
 	t.Skip("没找到刚好卡在边上的高度")
 }
+
+// 720p/1080p/1440p × 90%/100%/110% 缩放 × 左手小地图 × 动态死亡回顾高度 × 重伤/局势/敌方海克斯提示:
+// 装备一件不少、绝不越过竖直/横向边界、左手小地图绝不遮挡左下角、暗底三档透明度单调递增
+func TestItemsLayoutOverlayConfigs(t *testing.T) {
+	setDB(recoLoadDB())
+	db := curDB()
+	if db == nil {
+		t.Skip("没有推荐库")
+	}
+	defer func() {
+		itemsLookMemo.Lock()
+		itemsLookMemo.key, itemsLookMemo.idx = "", 0
+		itemsLookMemo.Unlock()
+	}()
+	var all []string
+	for id, it := range db.Items {
+		if it.Gold >= 2500 {
+			all = append(all, id)
+		}
+	}
+	sort.Strings(all)
+	if len(all) < 7 {
+		t.Skip("推荐库装备太少")
+	}
+	p := &itemPlan{
+		Src:         "海克斯实战统计",
+		Live:        true,
+		Gold:        1450,
+		Mayhem:      true,
+		Picked:      []string{"1205", "1067", "1030"},
+		GrievousNow: "重伤建议: 可先花 800 金挂 湮灭宝珠(不挤占核心三件)",
+		ThreatNote:  "局势: 法伤 74% · 对面最肥 萨勒芬妮 8/1 · 队友未出重伤",
+		Adjust:      []string{"已选海克斯强化护盾与技能急速, 提前做出装核心"},
+		Style:       "均衡",
+		Band:        "本局乐队 五杀乐队: 强化你的一个基础技能",
+		BandTip:     "强化技能: 默认选主升的 Q(按常见加点)",
+	}
+	p.Rows = append(p.Rows, planRow{ID: all[0], State: "owned"})
+	for i, id := range all[1:7] {
+		r := planRow{ID: id, State: "later", Cost: 3000}
+		if i == 0 {
+			r.State, r.Short, r.Buy, r.BuyAt, r.Why = "next", 1550, all[0], 800, "对面法伤占 74%, 优先抗性"
+		}
+		p.Rows = append(p.Rows, r)
+	}
+	tabHints := []string{
+		"计分板: 敌方已拿 2 个治疗系海克斯, 注意重伤",
+		"计分板: 敌方已拿 2 个控制系海克斯, 注意韧性",
+	}
+
+	for _, gh := range []int{720, 1080, 1440} {
+		gw := gh * 16 / 9
+		H := float64(gh)
+		for _, scaleMode := range []int{0, 1, 2} {
+			for _, leftMap := range []bool{false, true} {
+				for _, dead := range []bool{false, true} {
+					deadTops := []float64{itemsDeadTopY}
+					if dead {
+						deadTops = []float64{0.28, 0.36, itemsDeadTopY}
+					}
+					for _, dt := range deadTops {
+						cfg := itemsRenderCfg{
+							deadTopY:    dt,
+							leftMinimap: leftMap,
+							alphaMode:   0,
+							scaleMode:   scaleMode,
+							tabHints:    tabHints,
+						}
+						itemsLookMemo.Lock()
+						itemsLookMemo.key = ""
+						itemsLookMemo.Unlock()
+
+						cv := renderItemsWithCfg(p, gh, dead, cfg)
+						if cv == nil {
+							t.Fatalf("%dp scale=%d leftMap=%v dead=%v dt=%.2f: renderItemsWithCfg 返回 nil", gh, scaleMode, leftMap, dead, dt)
+						}
+						looks, top, bot := itemsLooksFor(dead, cfg)
+						itemsLookMemo.Lock()
+						lk := looks[itemsLookMemo.idx]
+						usedIdx := itemsLookMemo.idx
+						itemsLookMemo.Unlock()
+
+						avail := int((bot - top) * H)
+						rawCV, must, total := drawItemsWithHints(p, gh, lk, int((lk.notesBot-top)*H), 0, cfg.tabHints)
+						_ = rawCV
+						if must > avail {
+							t.Errorf("%dp scale=%d leftMap=%v dead=%v dt=%.2f: 待买装备高 %d 超过可用 %d(排法 %d)",
+								gh, scaleMode, leftMap, dead, dt, must, avail, usedIdx)
+						}
+						if cv.h > avail {
+							t.Errorf("%dp scale=%d leftMap=%v dead=%v dt=%.2f: 画布高 %d 超过可用 %d(排法 %d)",
+								gh, scaleMode, leftMap, dead, dt, cv.h, avail, usedIdx)
+						}
+						if notesAvail := int((lk.notesBot - top) * H); total > must && total+4 > notesAvail {
+							t.Errorf("%dp scale=%d leftMap=%v dead=%v dt=%.2f: 说明底 %.3fH 超过 %.3fH",
+								gh, scaleMode, leftMap, dead, dt, top+float64(total)/H, lk.notesBot)
+						}
+						placed, _, py := itemsPlaceWithCfg(cv, 0, 0, gw, gh, dead, cfg)
+						if leftMap && py+placed.h > int(itemsLeftMapBotY*H)+1 {
+							t.Errorf("%dp scale=%d dead=%v dt=%.2f: 左手小地图模式下底边 %d 超过安全区 %d",
+								gh, scaleMode, dead, dt, py+placed.h, int(itemsLeftMapBotY*H))
+						}
+						if dead && py != int(dt*H) {
+							t.Errorf("%dp dead dt=%.2f: 起始 y=%d, 期望 %d", gh, dt, py, int(dt*H))
+						}
+						// 横向不切字: 所选排法(不带暗底渐隐扩展)最右一列像素不得被文字/图标碰到
+						noBG, _, _ := drawItemsWithHints(p, gh, lk, int((lk.notesBot-top)*H), total+4, cfg.tabHints)
+						for y := 0; y < noBG.h; y++ {
+							if a := noBG.px[(y*noBG.w+noBG.w-1)*4+3]; a > 0.05 {
+								t.Errorf("%dp scale=%d leftMap=%v dead=%v dt=%.2f 排法 %d: 第 %d 行触及最右边界(w=%d)",
+									gh, scaleMode, leftMap, dead, dt, usedIdx, y, noBG.w)
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 动态死亡回顾上移(0.28H vs 0.47H): 1080p 左手小地图阵亡态下, 0.28H 空间更大、能放下局势/重伤/敌方海克斯提示
+	cfgShort := itemsRenderCfg{deadTopY: 0.28, leftMinimap: true, tabHints: tabHints}
+	cfgDefault := itemsRenderCfg{deadTopY: itemsDeadTopY, leftMinimap: true, tabHints: tabHints}
+	cvShort := renderItemsWithCfg(p, 1080, true, cfgShort)
+	cvDef := renderItemsWithCfg(p, 1080, true, cfgDefault)
+	_, _, yShort := itemsPlaceWithCfg(cvShort, 0, 0, 1920, 1080, true, cfgShort)
+	_, _, yDef := itemsPlaceWithCfg(cvDef, 0, 0, 1920, 1080, true, cfgDefault)
+	if !(yShort < yDef) {
+		t.Errorf("动态死亡回顾(0.28H)应比默认(0.47H)位置更高: yShort=%d yDef=%d", yShort, yDef)
+	}
+
+	// 暗底三档透明度(1=淡 0.42 < 0=标准 0.66 < 2=深 0.82)
+	sampleAlpha := func(mode int) float32 {
+		blank := newCanvas(120, 80)
+		bg := withBackdropAlpha(blank, overlayBackdropAlpha(mode))
+		return bg.px[(40*bg.w+20)*4+3]
+	}
+	aLight, aStd, aDark := sampleAlpha(1), sampleAlpha(0), sampleAlpha(2)
+	if !(aLight < aStd && aStd < aDark) {
+		t.Errorf("暗底透明度应满足 淡 < 标准 < 深, 实际 light=%.3f std=%.3f dark=%.3f", aLight, aStd, aDark)
+	}
+}
