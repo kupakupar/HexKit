@@ -125,3 +125,69 @@ func TestMatchHeadlinerTabStrict(t *testing.T) {
 		t.Errorf("非乐队文案不应误认: band=%q strong=%v", b, strong)
 	}
 }
+
+func TestHeadlinerInferFromHeartsteelSticker(t *testing.T) {
+	resetStickers := func(game int64) int {
+		stickerSeen.Lock()
+		defer stickerSeen.Unlock()
+		stickerSeen.epoch++
+		stickerSeen.game = game
+		stickerSeen.found = map[stickerKey]string{}
+		stickerSeen.tries = map[stickerKey]int{}
+		stickerSeen.votes = map[stickerKey]map[string]int{}
+		stickerSeen.seen = map[stickerKey]time.Time{}
+		return stickerSeen.epoch
+	}
+
+	// 1) 未识别乐队时, 贴纸强确认(含冒号)应反向补认 Heartsteel
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 62001
+	})
+	ep := resetStickers(62001)
+	if got := recordStickerText(62001, ep, 0, "1001", "瑟提：每级 +30 生命值"); got != "sett" {
+		t.Fatalf("贴纸应确认 sett, 得到 %q", got)
+	}
+	if got := headlinerNow(); got != "Heartsteel" {
+		t.Fatalf("心之钢贴纸确认后应反向补认 Heartsteel, 得到 %q", got)
+	}
+
+	// 2) 非强确认需要两票才确认并补认
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 62002
+	})
+	ep = resetStickers(62002)
+	if got := recordStickerText(62002, ep, 1, "1002", "凯隐 5%全能吸血"); got != "" {
+		t.Fatalf("非强确认首票不应直接确认, 得到 %q", got)
+	}
+	if got := headlinerNow(); got != "" {
+		t.Fatalf("贴纸未确认前不应提前补认乐队, 得到 %q", got)
+	}
+	if got := recordStickerText(62002, ep, 1, "1002", "凯隐 5%全能吸血"); got != "kayn" {
+		t.Fatalf("第二票应确认 kayn, 得到 %q", got)
+	}
+	if got := headlinerNow(); got != "Heartsteel" {
+		t.Fatalf("第二票确认后应反向补认 Heartsteel, 得到 %q", got)
+	}
+
+	// 3) 已有乐队时贴纸确认不得覆盖原乐队, 且跨局过期 gameID 不得污染当前局
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 62003
+	})
+	headlinerInfer("CommandLine", "测试已有乐队")
+	ep = resetStickers(62003)
+	if got := recordStickerText(62003, ep, 0, "1003", "伊泽瑞尔：每级 +4 攻击力"); got != "ezreal" {
+		t.Fatalf("贴纸本身应正常确认 ezreal, 得到 %q", got)
+	}
+	if got := headlinerNow(); got != "CommandLine" {
+		t.Fatalf("已有乐队 CommandLine 时不得被心之钢贴纸覆盖, 得到 %q", got)
+	}
+
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 62004
+	})
+	ep = resetStickers(62003) // 模拟旧局残留状态
+	_ = recordStickerText(62003, ep, 0, "1004", "永恩：+40% 攻速")
+	if got := headlinerNow(); got != "" {
+		t.Fatalf("过期 gameID 的贴纸不得污染新局乐队, 得到 %q", got)
+	}
+}

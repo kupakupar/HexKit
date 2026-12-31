@@ -175,18 +175,24 @@ func detectSticker(img *image.RGBA, k int, id string) string {
 	for _, w := range words {
 		sb.WriteString(w.T)
 	}
-	raw := sb.String()
+	return recordStickerText(game, epoch, k, id, sb.String())
+}
+
+// parseStickerText 从卡面描述 OCR 文本里识别心之钢贴纸成员; 名字紧跟冒号(「瑟提：每级…」)为强确认
+func parseStickerText(raw string) (key string, strong bool) {
 	text := normName(raw)
-	key, strong := "", false
 	for _, s := range heartsteelStickers {
 		if strings.Contains(text, s.name) {
-			key = s.key
-			// 名字紧跟冒号(「瑟提：每级…」)是贴纸那行的固定写法, 读到一次就算; 否则要同一成员读到两次
-			// (以前一律两次: 新卡和刷新出的卡, 贴纸都要晚一次扫描才标上, 推荐可能先标一张再挪到另一张)
-			strong = strings.Contains(raw, s.name+"：") || strings.Contains(raw, s.name+":")
-			break
+			return s.key, strings.Contains(raw, s.name+"：") || strings.Contains(raw, s.name+":")
 		}
 	}
+	return "", false
+}
+
+// recordStickerText 计票确认心之钢贴纸, 确认后反向补认本局乐队为 Heartsteel(按 gameID 严格隔离)
+func recordStickerText(game int64, epoch, k int, id, raw string) string {
+	key, strong := parseStickerText(raw)
+	sk := stickerKey{k, id}
 	stickerSeen.Lock()
 	confirmed := ""
 	switch {
@@ -205,6 +211,7 @@ func detectSticker(img *image.RGBA, k int, id string) string {
 	}
 	stickerSeen.Unlock()
 	if confirmed != "" {
+		headlinerInferForGame(game, "Heartsteel", "心之钢贴纸")
 		stName := confirmed
 		if st := stickerOf(confirmed); st != nil {
 			stName = st.name

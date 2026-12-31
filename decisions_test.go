@@ -49,6 +49,8 @@ func TestHotkeyDispatchAndToast(t *testing.T) {
 
 func TestAutoFlagsAndRequeueARAM(t *testing.T) {
 	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	prev := lcuAutoGet()
+	defer lcuAutoUpdate(func(f *lcuAutoFlags) { *f = prev })
 	// 重置为默认零值: 所有自动化写开关默认关闭
 	lcuAutoUpdate(func(f *lcuAutoFlags) { *f = lcuAutoFlags{} })
 	def := lcuAutoGet()
@@ -252,5 +254,81 @@ func TestFinalOwnedItemsCanonAndNonKIWIIdempotent(t *testing.T) {
 	}
 	if !isDecisionResultDone(99003) {
 		t.Fatalf("ARAM 模式跳过后必须标记 isDecisionResultDone=true 防止重复轮询")
+	}
+}
+
+func TestDecisionOfferAdjPartsAndCompat(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	setDB(recoLoadDB())
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.myChamp = 88901, 103
+		st.myItems, st.myItemsOK = nil, false
+	})
+	augShown.Lock()
+	augShown.at, augShown.game, augShown.rerolls = time.Time{}, 0, nil
+	augShown.Unlock()
+
+	cards := []augChoice{
+		{Slot: 0, ID: "1001", Est: 0.54, Best: true},
+		{Slot: 1, ID: "1002", Est: 0.52},
+		{Slot: 2, ID: "1003", Est: 0.49},
+	}
+	tv := &thinkView{
+		res: thinkResult{
+			Adj: []float64{0.015, 0, -0.02},
+			AdjParts: []augAdjDetail{
+				{Item: 0.005, Sticker: 0.010},
+				{},
+				{Needs: -0.02},
+			},
+			SwitchBy: "situ",
+		},
+	}
+	noteAugShown(cards, tv, 2)
+	decisionOffer("1001", nil)
+
+	// 再写入一条全零 AdjParts 的 offer, 验证 omitempty 省略不写噪音
+	tvZero := &thinkView{
+		res: thinkResult{
+			Adj:      []float64{0, 0, 0},
+			AdjParts: []augAdjDetail{{}, {}, {}},
+		},
+	}
+	noteAugShown(cards, tvZero, 3)
+	decisionOffer("1002", nil)
+
+	raw, err := os.ReadFile(filepath.Join(dataDir(), "decisions.jsonl"))
+	if err != nil {
+		t.Fatalf("读取 decisions.jsonl 失败: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("应写入 2 条 offer 记录, 得到 %d: %s", len(lines), string(raw))
+	}
+	var r1, r2 decisionRec
+	if err := json.Unmarshal([]byte(lines[0]), &r1); err != nil {
+		t.Fatalf("解析第 1 条失败: %v", err)
+	}
+	if len(r1.AdjParts) != 3 {
+		t.Fatalf("AdjParts 长度应为 3, 得到 %+v", r1.AdjParts)
+	}
+	if r1.AdjParts[0].Item != 0.005 || r1.AdjParts[0].Sticker != 0.010 || r1.AdjParts[1] != (augAdjDetail{}) || r1.AdjParts[2].Needs != -0.02 {
+		t.Errorf("AdjParts 分项数值不符: %+v", r1.AdjParts)
+	}
+	if strings.Contains(lines[1], `"adjParts"`) {
+		t.Errorf("全零 AdjParts 应省略 adjParts 字段: %s", lines[1])
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &r2); err != nil || len(r2.AdjParts) != 0 {
+		t.Errorf("第 2 条解析异常: err=%v adjParts=%+v", err, r2.AdjParts)
+	}
+
+	// 验证旧版 decisions.jsonl 行(不含 adjParts 字段)完全向后兼容
+	legacy := `{"t":"2026-10-15T12:00:00","kind":"offer","game":100,"champ":103,"cards":["1001","1002","1003"],"est":[0.54,0.52,0.50],"cadj":[0.01,0,-0.02],"rec":"1001","picked":"1001"}`
+	var oldRec decisionRec
+	if err := json.Unmarshal([]byte(legacy), &oldRec); err != nil {
+		t.Fatalf("旧版记录反序列化失败: %v", err)
+	}
+	if oldRec.AdjParts != nil || len(oldRec.CAdj) != 3 || oldRec.Rec != "1001" {
+		t.Errorf("旧版记录解析结果异常: %+v", oldRec)
 	}
 }

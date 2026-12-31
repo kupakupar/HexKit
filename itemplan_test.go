@@ -73,12 +73,23 @@ func TestItemPlanBudget(t *testing.T) {
 
 // 173 英雄 P0-1 不变量: 强插反制装绝不给纯 AD 塞法穿/纯 AP 装, 绝不给纯 AP 塞穿甲/纯 AD 装(如巨蛇之牙/无穷饥渴)
 func TestItemPlanNoCrossDamageForceInsert(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	prevAuto := lcuAutoGet()
+	lcuAutoUpdate(func(f *lcuAutoFlags) { f.BuildStyle = "" })
+	styleState.Lock()
+	prevStyleGames, prevStyleLoaded := styleState.games, styleState.loaded
+	styleState.games, styleState.loaded = nil, true
+	styleState.Unlock()
 	setDB(recoLoadDB())
 	db := curDB()
 	if db == nil {
 		t.Skip("没有推荐库")
 	}
 	defer func() {
+		lcuAutoUpdate(func(f *lcuAutoFlags) { *f = prevAuto })
+		styleState.Lock()
+		styleState.games, styleState.loaded = prevStyleGames, prevStyleLoaded
+		styleState.Unlock()
 		session.setForTest(func(st *sessionState) {
 			st.variant = map[int]string{}
 			st.ally, st.enemy, st.liveBoost, st.liveReasons, st.liveDmg, st.liveThreat = nil, nil, nil, nil, false, nil

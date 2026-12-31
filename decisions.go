@@ -53,10 +53,11 @@ type decisionRec struct {
 	Ver    string    `json:"ver,omitempty"`
 	Win    *bool     `json:"win,omitempty"`
 	// 赛后(kind=picks): 战绩里自己最终的海克斯, 以及全场 10 人 [英雄, 队伍, 海克斯...]
-	Augs []string   `json:"augs,omitempty"`
-	All  [][]string `json:"all,omitempty"`
-	Adj  []float64  `json:"adj,omitempty"`  // 每张卡的分轮修正(已含在 est 里)
-	CAdj []float64  `json:"cadj,omitempty"` // 每张卡的情境修正(统一估值 V = est + cadj; 攒够后用来检验各项修正的数值)
+	Augs     []string       `json:"augs,omitempty"`
+	All      [][]string     `json:"all,omitempty"`
+	Adj      []float64      `json:"adj,omitempty"`      // 每张卡的分轮修正(已含在 est 里)
+	CAdj     []float64      `json:"cadj,omitempty"`     // 每张卡的情境修正(统一估值 V = est + cadj; 攒够后用来检验各项修正的数值)
+	AdjParts []augAdjDetail `json:"adjParts,omitempty"` // 每张卡的情境修正分项(needs/item/soft/combo/sticker; 全零时省略)
 	// 向后兼容扩展字段(旧记录缺失时均为零值)
 	Band       string            `json:"band,omitempty"`       // 本局乐队
 	Stickers   []string          `json:"stickers,omitempty"`   // 每张卡的心之钢贴纸(全部为空时省略)
@@ -77,6 +78,7 @@ var augShown struct {
 	est        []float64
 	adj        []float64
 	cadj       []float64
+	adjParts   []augAdjDetail
 	rec        string
 	by         string
 	top        string
@@ -239,8 +241,17 @@ func noteAugShown(cs []augChoice, tv *thinkView, round int) {
 	augShown.rerollRec, augShown.rerollGain = rerRec, rerGain
 	augShown.slotID, augShown.slotEst = curSlotID, curSlotEst
 	augShown.cadj = nil
+	augShown.adjParts = nil
 	if tv != nil && len(tv.res.Adj) == len(cs) {
 		augShown.cadj = append([]float64(nil), tv.res.Adj...)
+	}
+	if tv != nil && len(tv.res.AdjParts) == len(cs) {
+		for _, p := range tv.res.AdjParts {
+			if p != (augAdjDetail{}) {
+				augShown.adjParts = slices.Clone(tv.res.AdjParts)
+				break
+			}
+		}
 	}
 }
 
@@ -316,6 +327,7 @@ func decisionOffer(picked string, prior []string) {
 		Est:        slices.Clone(augShown.est),
 		Adj:        slices.Clone(augShown.adj),
 		CAdj:       slices.Clone(augShown.cadj),
+		AdjParts:   slices.Clone(augShown.adjParts),
 		Rec:        augShown.rec,
 		RecBy:      augShown.by,
 		Top:        augShown.top,
