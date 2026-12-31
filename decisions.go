@@ -275,7 +275,13 @@ func finalOwnedItems(myItems []int, db *recoDB) []string {
 	var out []string
 	for _, itID := range myItems {
 		sid := strconv.Itoa(itID)
-		if it := db.Items[sid]; it != nil && it.Final && !seen[sid] {
+		it := db.Items[sid]
+		if it != nil && it.Canon != "" {
+			if canon := db.Items[it.Canon]; canon != nil {
+				sid, it = it.Canon, canon
+			}
+		}
+		if it != nil && it.Final && !seen[sid] {
 			seen[sid] = true
 			out = append(out, sid)
 		}
@@ -384,6 +390,19 @@ func decisionResult() {
 	}
 }
 
+// markDecisionNonKIWIDone 对已确认的非海克斯对局记入 decisionLastResult, 防止停留在结算页时轮询反复唤醒 EOG 读取。
+func markDecisionNonKIWIDone(gameID int64, gameMode string) bool {
+	if gameMode == "" || gameMode == "KIWI" {
+		return false
+	}
+	if gameID != 0 {
+		decisionMu.Lock()
+		decisionLastResult = gameID
+		decisionMu.Unlock()
+	}
+	return true
+}
+
 // decisionResultOnce 读一次结算数据; 写进去了(或确定不用写)返回 true
 func decisionResultOnce() bool {
 	cli, port, token, err := lcuClient()
@@ -409,7 +428,7 @@ func decisionResultOnce() bool {
 	if json.Unmarshal(b, &eog) != nil || eog.GameID == 0 {
 		return false
 	}
-	if isDecisionResultDone(eog.GameID) || (eog.GameMode != "" && eog.GameMode != "KIWI") { // 只记海克斯大乱斗(结算数据没写模式时照记)
+	if isDecisionResultDone(eog.GameID) || markDecisionNonKIWIDone(eog.GameID, eog.GameMode) { // 只记海克斯大乱斗(结算数据没写模式时照记)
 		return true
 	}
 	var win *bool

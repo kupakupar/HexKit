@@ -115,14 +115,14 @@ func TestDecisionOfferRerollsAndItems(t *testing.T) {
 	if db == nil {
 		t.Skip("没有推荐库")
 	}
-	// 找一件成装与一件非成装小件
+	// 找一件成装与一件真正的非成装小件(Canon 为空)
 	finalID, compID := 0, 0
 	for id, it := range db.Items {
 		if it.Final && finalID == 0 {
 			for _, r := range id {
 				finalID = finalID*10 + int(r-'0')
 			}
-		} else if !it.Final && compID == 0 {
+		} else if !it.Final && it.Canon == "" && compID == 0 {
 			for _, r := range id {
 				compID = compID*10 + int(r-'0')
 			}
@@ -216,5 +216,41 @@ func TestReconcileTabPicks(t *testing.T) {
 	}
 	if !isEndGamePhase("PreEndOfGame") || !isEndGamePhase("WaitingForStats") || !isEndGamePhase("EndOfGame") || isEndGamePhase("InProgress") {
 		t.Errorf("isEndGamePhase 判断异常")
+	}
+}
+
+func TestFinalOwnedItemsCanonAndNonKIWIIdempotent(t *testing.T) {
+	setDB(recoLoadDB())
+	db := curDB()
+	if db == nil {
+		t.Skip("没有推荐库")
+	}
+	// 叠层变身装 3040(炽天使) 必须通过 Canon 归并为 3003(大天使之杖) 且与 3003 去重
+	got := finalOwnedItems([]int{3040, 3003, 3042, 3121}, db)
+	want := map[string]bool{"3003": true, "3004": true, "3119": true}
+	if len(got) != 3 {
+		t.Fatalf("变身装归并去重异常: got=%v", got)
+	}
+	for _, id := range got {
+		if !want[id] {
+			t.Errorf("期望规范 ID 在 %v 中, 得到 %q", want, id)
+		}
+	}
+
+	// 非 KIWI 模式(如普通大乱斗 ARAM)在结算判定跳过时必须写入 decisionLastResult, 避免轮询重复唤醒
+	decisionMu.Lock()
+	decisionLastResult = 0
+	decisionMu.Unlock()
+	if markDecisionNonKIWIDone(99001, "KIWI") || isDecisionResultDone(99001) {
+		t.Fatalf("KIWI 模式不应被跳过或提前标记完成")
+	}
+	if markDecisionNonKIWIDone(99002, "") || isDecisionResultDone(99002) {
+		t.Fatalf("空模式不应被跳过")
+	}
+	if !markDecisionNonKIWIDone(99003, "ARAM") {
+		t.Fatalf("ARAM 模式应返回 true 跳过写入")
+	}
+	if !isDecisionResultDone(99003) {
+		t.Fatalf("ARAM 模式跳过后必须标记 isDecisionResultDone=true 防止重复轮询")
 	}
 }
