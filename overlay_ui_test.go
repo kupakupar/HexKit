@@ -574,3 +574,79 @@ func TestDynamicDeathRecapAndLeftMinimapIntegration(t *testing.T) {
 		t.Errorf("有 Tab 提示时应渲染提示并增加说明高度: empty=%d with=%d", hEmpty, hWith)
 	}
 }
+
+// 回归测试: augContentKeyWithFlags 必须纳入 BuildStyle 与本机 userprefs(LockVariant/PrefBoot/BanItems), 但不受金币波动影响
+func TestAugContentKeyIncludesBuildStyleAndUserPrefs(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	setDB(recoLoadDB())
+	if curDB() == nil {
+		t.Skip("没有推荐库")
+	}
+	userPrefs.saveMu.Lock()
+	userPrefs.mu.Lock()
+	userPrefs.loadedDir = ""
+	userPrefs.champs = nil
+	userPrefs.mu.Unlock()
+	userPrefs.saveMu.Unlock()
+	t.Cleanup(func() {
+		userPrefs.saveMu.Lock()
+		userPrefs.mu.Lock()
+		userPrefs.loadedDir = ""
+		userPrefs.champs = nil
+		userPrefs.mu.Unlock()
+		userPrefs.saveMu.Unlock()
+	})
+
+	const champ = 103
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.myChamp, st.gameMode, st.queueID = 93001, champ, "KIWI", 3270
+		st.myItems, st.myItemsOK, st.myGold = []int{3020}, true, 1200
+		st.ally, st.enemy = []int{103, 222}, []int{54, 89}
+	})
+	cards := []augChoice{
+		{Slot: 0, ID: "1001", Reroll: 1},
+		{Slot: 1, ID: "1002", Reroll: 1},
+		{Slot: 2, ID: "1004", Reroll: 1},
+	}
+
+	baseFlags := lcuAutoFlags{}
+	k0 := augContentKeyWithFlags(cards, 1, champ, baseFlags)
+
+	// 1) 金币变化不得导致三选一重算(防信息乱跳)
+	session.setForTest(func(st *sessionState) { st.myGold = 3500 })
+	if kGold := augContentKeyWithFlags(cards, 1, champ, baseFlags); kGold != k0 {
+		t.Fatalf("金币变化不应使缓存键失效: %q vs %q", kGold, k0)
+	}
+
+	// 2) 切换 BuildStyle 必须使缓存键失效
+	safeFlags := lcuAutoFlags{BuildStyle: "safe"}
+	kStyle := augContentKeyWithFlags(cards, 1, champ, safeFlags)
+	if kStyle == k0 {
+		t.Fatalf("切换 BuildStyle 未使 augContentKeyWithFlags 失效")
+	}
+
+	// 3) 修改 LockVariant / PrefBoot / BanItems 均必须使缓存键失效
+	if err := setChampLockVariant(champ, "mayhem"); err != nil {
+		t.Fatalf("setChampLockVariant 失败: %v", err)
+	}
+	kLock := augContentKeyWithFlags(cards, 1, champ, baseFlags)
+	if kLock == k0 {
+		t.Fatalf("修改 LockVariant 未使 augContentKeyWithFlags 失效")
+	}
+
+	if err := setChampPrefBoot(champ, "3020"); err != nil {
+		t.Fatalf("setChampPrefBoot 失败: %v", err)
+	}
+	kBoot := augContentKeyWithFlags(cards, 1, champ, baseFlags)
+	if kBoot == kLock {
+		t.Fatalf("修改 PrefBoot 未使 augContentKeyWithFlags 失效")
+	}
+
+	if _, err := toggleChampBanItem(champ, "3157"); err != nil {
+		t.Fatalf("toggleChampBanItem 失败: %v", err)
+	}
+	kBan := augContentKeyWithFlags(cards, 1, champ, baseFlags)
+	if kBan == kBoot {
+		t.Fatalf("修改 BanItems 未使 augContentKeyWithFlags 失效")
+	}
+}

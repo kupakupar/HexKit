@@ -1488,6 +1488,7 @@ func drawSelectBody(s panelSnap, W, pad, viewH, scrollY, bodyTop int, sc float64
 			y = drawChampAugSection(p, db, c, y, hideWR, func(aid string) {
 				browseUpdate(func(b *panelBrowseState) {
 					b.mode = 1
+					b.selectedChamp = 0
 					b.selectedAug = aid
 				})
 				panelStateUpdate(func(st *panelUIState) {
@@ -1500,6 +1501,25 @@ func drawSelectBody(s panelSnap, W, pad, viewH, scrollY, bodyTop int, sc float64
 
 	y += px(8)
 	return sliceBodyCanvas(full.cropH(y), p.hits, viewH, scrollY)
+}
+
+// panelFootText 计算面板底栏文案与颜色; HideWinRate 开启时兜底清理上一帧残留的 hover 提示, 避免首帧泄漏 %/胜率。
+func panelFootText(s panelSnap, msg string, msgErr bool, tip string, hideWR bool) (string, rgba4) {
+	foot, fcol := tip, cGrey1
+	if hideWR && foot != "" {
+		foot = sanitizeHideWRText(foot)
+	}
+	if msg != "" {
+		foot, fcol = msg, cBlue2
+		if msgErr {
+			fcol = cRed
+		}
+	}
+	if foot == "" {
+		foot = dataFootnote(s.me)
+		fcol = cGrey15
+	}
+	return foot, fcol
 }
 
 // ---------- 主面板组合(固定顶栏 + 页签 + 可滚主体 + 固定底栏) ----------
@@ -1517,17 +1537,7 @@ func drawPanel(s panelSnap, sc float64, msg string, msgErr bool, tip string) (*c
 	panel.titleH = titleH
 
 	// 预先量底栏文字行数
-	foot, fcol := tip, cGrey1
-	if msg != "" {
-		foot, fcol = msg, cBlue2
-		if msgErr {
-			fcol = cRed
-		}
-	}
-	if foot == "" {
-		foot = dataFootnote(s.me)
-		fcol = cGrey15
-	}
+	foot, fcol := panelFootText(s, msg, msgErr, tip, af.HideWinRate)
 	footLines := wrapText(foot, px(10.5), W-pad*2)
 	footH := px(12) + max(1, len(footLines))*px(16) + px(8)
 	maxBodyH := max(px(220), maxH-bodyTop-footH)
@@ -1801,12 +1811,11 @@ func panelProc(msg uint32, wp, lp uintptr) (uintptr, bool) {
 			case uiSt.tab == panelTabBrowse:
 				bs := browseSnap()
 				switch {
-				case bs.selectedChamp > 0:
-					browseUpdate(func(b *panelBrowseState) { b.selectedChamp = 0 })
-					panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
-					panelRender()
-				case bs.selectedAug != "":
-					browseUpdate(func(b *panelBrowseState) { b.selectedAug = "" })
+				case bs.selectedChamp > 0 || bs.selectedAug != "":
+					browseUpdate(func(b *panelBrowseState) {
+						b.selectedChamp = 0
+						b.selectedAug = ""
+					})
 					panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
 					panelRender()
 				case bs.query != "":

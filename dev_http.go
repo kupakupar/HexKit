@@ -142,18 +142,22 @@ func handleReco(w http.ResponseWriter, r *http.Request) {
 				switch q.Get("browseMode") {
 				case "champ":
 					b.mode = 0
+					b.selectedAug = ""
 				case "aug":
 					b.mode = 1
+					b.selectedChamp = 0
 				}
 				if bc := q.Get("browseChamp"); bc != "" {
 					if c := resolveChamp(bc); c != nil {
 						b.mode = 0
 						b.selectedChamp = c.ID
+						b.selectedAug = ""
 					}
 				}
 				if ba := q.Get("browseAug"); ba != "" {
 					b.mode = 1
 					b.selectedAug = ba
+					b.selectedChamp = 0
 				}
 			})
 		}

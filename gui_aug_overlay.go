@@ -285,8 +285,12 @@ func augContentKeyWithFlags(cs []augChoice, round, champ int, flags lcuAutoFlags
 		}
 	}
 	sort.Strings(finals)
-	ctxKey := fmt.Sprintf("%v/%v/%v/%s/%s/%s/ui:%v:%v:%d:%d",
+	prefs := getChampPrefs(champ)
+	bans := slices.Clone(prefs.BanItems)
+	sort.Strings(bans)
+	ctxKey := fmt.Sprintf("%v/%v/%v/%s/%s/%s/st:%s/pf:%s:%s:%s/ui:%v:%v:%d:%d",
 		itemsOK, nAlly > 0, nEnemy > 0, vid, strings.Join(finals, ","), headlinerNow(),
+		flags.BuildStyle, prefs.LockVariant, prefs.PrefBoot, strings.Join(bans, ","),
 		flags.HideWinRate, flags.HideThinkPanel, flags.OverlayAlpha, flags.OverlayScale)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d|%d|%s|%d|%s|%s|", game, champ, gen, round, picked, ctxKey)

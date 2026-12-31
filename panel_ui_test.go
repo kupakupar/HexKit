@@ -424,3 +424,149 @@ func TestDevHTTPReviewAndPanelParams(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+// 回归测试 1: 复盘页开启 HideWinRate 后(空态 + 满态)全页零 %、零「胜率」残留
+func TestPanelReviewHideWinRateNoLeak(t *testing.T) {
+	resetPanelUIForTest(t)
+	setDB(recoLoadDB())
+	fullSum := reviewSummary{
+		TotalGames: 12, Wins: 8, WinRate: 8.0 / 12.0,
+		StyleGames: 10, StyleRho: -0.35, StyleLabel: "稳健", StyleWhy: "近 10 场你的阵亡是同局同职业的 1.18 倍",
+		TotalOffers: 40, ResolvedOffers: 36, FollowedOffers: 28, FollowRate: 28.0 / 36.0,
+		FollowWins: 20, FollowTotal: 28, FollowWinRate: 20.0 / 28.0,
+		OverrideWins: 4, OverrideTotal: 8, OverrideWinRate: 0.5,
+		ComboHits: 5, RerollCount: 14, RerollFollowed: 9,
+		ReconciledGames: 10, SelfTabFound: 30, SelfTabRight: 29, SelfTabTotal: 32, SelfTabPrec: 29.0 / 30.0,
+		OtherTabFound: 40, OtherTabRight: 37, OtherTabTotal: 180, OtherTabPrec: 37.0 / 40.0,
+		TopChamps: []reviewChampStat{{ChampID: 103, Name: "阿狸", Games: 4, Wins: 3, WinRate: 0.75}},
+		TopAugs:   []reviewAugStat{{AugID: "1001", Name: augName("1001"), Picks: 3, Wins: 2, WinRate: 0.67}},
+		ByRecKind: []reviewRecByStat{{RecBy: "data", Offers: 30, Follows: 22, FollowWins: 16, FollowGames: 22, FollowWinRate: 16.0 / 22.0}},
+		Health:    runtimeHealth{OCRReady: true, OCRNote: "就绪", LastScanMs: 38, TotalScans: 120, OfferHits: 4, RelicSpots: 4, Headliner: "心之钢"},
+	}
+
+	for name, sum := range map[string]reviewSummary{
+		"full":  fullSum,
+		"empty": {},
+	} {
+		m := buildReviewTextModel(sum, true)
+		for _, txt := range m.allTexts() {
+			if strings.Contains(txt, "%") || strings.Contains(txt, "胜率") {
+				t.Errorf("复盘页 HideWinRate=true (%s) 泄漏了胜率/百分比文本: %q", name, txt)
+			}
+		}
+		cv, _, h := drawReviewWithSummary(sum, 356, 13, 680, 0, 68, 1.0, true)
+		if cv == nil || h <= 0 {
+			t.Fatalf("复盘页 HideWinRate=true (%s) 渲染失败", name)
+		}
+	}
+
+	// 关闭 HideWinRate 时应保留原有 % 展示
+	mShow := buildReviewTextModel(fullSum, false)
+	if !strings.Contains(mShow.kpis[1].val, "%") || !strings.Contains(mShow.kpis[1].title, "胜率") {
+		t.Errorf("HideWinRate=false 应保留海克斯胜率展示: %+v", mShow.kpis[1])
+	}
+}
+
+// 回归测试 2: 图鉴跨类型详情跳转严格互斥, 返回列表后两字段全清零不阻断 Esc 与键盘过滤
+func TestPanelBrowseCrossJumpClearsOtherSelection(t *testing.T) {
+	resetPanelUIForTest(t)
+	setDB(recoLoadDB())
+	db := curDB()
+	if db == nil {
+		t.Skip("没有推荐库")
+	}
+
+	// 1) 从英雄详情点击海克斯 -> 跳入海克斯详情时必须清空 selectedChamp
+	browseUpdate(func(b *panelBrowseState) {
+		b.mode, b.selectedChamp, b.selectedAug, b.detailMayhem = 0, 103, "", true
+	})
+	_, hits, _ := drawBrowseViewport(db, 356, 13, 680, 0, 68, 1.0, false)
+	jumpedAug := false
+	for _, h := range hits {
+		if h.act != nil && !strings.Contains(h.tip, "返回") && !strings.Contains(h.tip, "切换") {
+			h.act()
+			if bs := browseSnap(); bs.mode == 1 && bs.selectedAug != "" {
+				jumpedAug = true
+				if bs.selectedChamp != 0 {
+					t.Fatalf("英雄详情跳海克斯详情后残留 selectedChamp=%d", bs.selectedChamp)
+				}
+				break
+			}
+		}
+	}
+	if !jumpedAug {
+		t.Fatalf("未找到英雄详情页跳海克斯详情的热点")
+	}
+
+	// 2) 从海克斯详情点击最适配英雄 -> 跳回英雄详情时必须清空 selectedAug
+	_, hits2, _ := drawBrowseViewport(db, 356, 13, 680, 0, 68, 1.0, false)
+	jumpedChamp := false
+	for _, h := range hits2 {
+		if h.act != nil && strings.Contains(h.tip, "点击查看英雄详情") {
+			h.act()
+			bs := browseSnap()
+			jumpedChamp = true
+			if bs.mode != 0 || bs.selectedChamp == 0 || bs.selectedAug != "" {
+				t.Fatalf("海克斯详情跳英雄详情后状态未互斥: %+v", bs)
+			}
+			break
+		}
+	}
+	if !jumpedChamp {
+		t.Fatalf("未找到海克斯详情页跳英雄详情的热点")
+	}
+
+	// 3) 点击返回英雄列表 -> 两字段全清零, 键盘过滤条件 (selectedChamp==0 && selectedAug=="") 畅通
+	_, hits3, _ := drawBrowseViewport(db, 356, 13, 680, 0, 68, 1.0, false)
+	backed := false
+	for _, h := range hits3 {
+		if h.act != nil && strings.Contains(h.tip, "返回英雄图鉴列表") {
+			h.act()
+			backed = true
+			break
+		}
+	}
+	if !backed {
+		t.Fatalf("未找到返回英雄列表按钮")
+	}
+	if bs := browseSnap(); bs.selectedChamp != 0 || bs.selectedAug != "" {
+		t.Fatalf("返回列表后两字段必须全清零: %+v", bs)
+	}
+
+	// 4) /reco/dev 先 browseChamp 再 browseAug 也必须严格互斥
+	oldDev := *flagDev
+	*flagDev = true
+	defer func() { *flagDev = oldDev }()
+	handleReco(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/reco/dev?tab=browse&browseChamp=103", nil))
+	if bs := browseSnap(); bs.selectedChamp != 103 || bs.selectedAug != "" {
+		t.Fatalf("/reco/dev browseChamp 未清 selectedAug: %+v", bs)
+	}
+	handleReco(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/reco/dev?tab=browse&browseAug=1001", nil))
+	if bs := browseSnap(); bs.selectedAug != "1001" || bs.selectedChamp != 0 {
+		t.Fatalf("/reco/dev browseAug 未清 selectedChamp: %+v", bs)
+	}
+}
+
+// 回归测试 3: 开启 HideWinRate 后首帧底栏对上一帧残留 hover tip 做兜底清理, 不泄漏 %/胜率
+func TestPanelHideWinRateFirstFrameFootSanitize(t *testing.T) {
+	resetPanelUIForTest(t)
+	setDB(recoLoadDB())
+	staleTip := "阿狸 · 估计胜率 54.2%(+2.3pp) · 点击查看英雄详情"
+	foot, _ := panelFootText(panelSnap{}, "", false, staleTip, true)
+	if strings.Contains(foot, "%") || strings.Contains(foot, "胜率") || strings.Contains(foot, "pp") {
+		t.Fatalf("HideWinRate=true 首帧底栏仍残留旧 tip 胜率信息: %q", foot)
+	}
+	if foot == "" {
+		t.Fatalf("清理后的底栏提示不应为空")
+	}
+	// 非空 status msg 正常优先显示
+	msgFoot, _ := panelFootText(panelSnap{}, "已开启仅显示档位模式(隐藏胜率)", false, staleTip, true)
+	if msgFoot != "已开启仅显示档位模式(隐藏胜率)" {
+		t.Fatalf("状态提示消息不应被错误篡改: %q", msgFoot)
+	}
+	// 通过 drawPanel 实走一次带 staleTip 的首帧绘制不崩溃
+	lcuAutoUpdate(func(a *lcuAutoFlags) { a.HideWinRate = true })
+	if cv, _ := drawPanel(panelSnap{phase: "None"}, 1.0, "", false, staleTip); cv == nil || cv.h <= 0 {
+		t.Fatalf("带 staleTip 开启 HideWinRate 绘制失败")
+	}
+}

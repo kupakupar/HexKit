@@ -69,11 +69,180 @@ func drawReviewViewport(W, pad, viewH, scrollY, bodyTop int, sc float64, hideWR 
 	return drawReviewWithSummary(reviewSummaryCached(), W, pad, viewH, scrollY, bodyTop, sc, hideWR)
 }
 
+type reviewKPIView struct {
+	title, val, sub string
+	valCol          rgba4
+}
+
+type reviewTextModel struct {
+	kpis       [3]reviewKPIView
+	styleLine  string
+	emptyLine1 string
+	emptyLine2 string
+	followLine string
+	followLbl  string
+	followVal  string
+	overLbl    string
+	overVal    string
+	extraLine  string
+	recKindRow []string
+	champStats []string
+	augStats   []string
+	tabDiag    string
+}
+
+func (m reviewTextModel) allTexts() []string {
+	var out []string
+	for _, k := range m.kpis {
+		out = append(out, k.title, k.val, k.sub)
+	}
+	for _, s := range []string{m.styleLine, m.emptyLine1, m.emptyLine2, m.followLine, m.followLbl, m.followVal, m.overLbl, m.overVal, m.extraLine, m.tabDiag} {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	out = append(out, m.recKindRow...)
+	out = append(out, m.champStats...)
+	out = append(out, m.augStats...)
+	return out
+}
+
+// buildReviewTextModel 构建复盘页全部展示文本(严格遵守 hideWR: 开启时全页零 %、零「胜率」残留)。
+func buildReviewTextModel(sum reviewSummary, hideWR bool) reviewTextModel {
+	var m reviewTextModel
+	losses := max(0, sum.TotalGames-sum.Wins)
+	styleSub := fmt.Sprintf("近 %d 场画像", sum.StyleGames)
+	if sum.StyleGames < 6 {
+		styleSub = "样本不足 6 场"
+	}
+	if hideWR {
+		recTxt, recCol := "—", cGrey1
+		if sum.TotalGames > 0 {
+			recTxt = fmt.Sprintf("%d胜 %d负", sum.Wins, losses)
+			recCol = cBlue2
+			if sum.Wins*2 < sum.TotalGames {
+				recCol = cAmber
+			}
+		}
+		m.kpis = [3]reviewKPIView{
+			{"记录对局", itoa(sum.TotalGames) + " 场", "本机结算统计", cGold1},
+			{"胜负记录", recTxt, "仅显场次", recCol},
+			{"自动风格", sum.StyleLabel, styleSub, cGold2},
+		}
+	} else {
+		wrTxt, wrCol := "—", cGrey1
+		if sum.TotalGames > 0 {
+			wrTxt = fmt.Sprintf("%.1f%%", sum.WinRate*100)
+			wrCol = cBlue2
+			if sum.WinRate < 0.5 {
+				wrCol = cAmber
+			}
+		}
+		m.kpis = [3]reviewKPIView{
+			{"记录对局", itoa(sum.TotalGames) + " 场", fmt.Sprintf("%d胜 %d负", sum.Wins, losses), cGold1},
+			{"海克斯胜率", wrTxt, "本机结算统计", wrCol},
+			{"自动风格", sum.StyleLabel, styleSub, cGold2},
+		}
+	}
+	if sum.StyleWhy != "" {
+		m.styleLine = "风格依据: " + sum.StyleWhy
+	}
+	if sum.TotalOffers == 0 {
+		m.emptyLine1 = "完成海克斯大乱斗对局后自动在本机统计，"
+		if hideWR {
+			m.emptyLine2 = "可对比「听从推荐」与「改选他卡」的实战战绩。"
+		} else {
+			m.emptyLine2 = "可对比「听从推荐」与「改选他卡」的实战胜率。"
+		}
+	} else {
+		if hideWR {
+			followTxt := "—"
+			if sum.ResolvedOffers > 0 {
+				followTxt = fmt.Sprintf("%d/%d 屏", sum.FollowedOffers, sum.ResolvedOffers)
+			}
+			m.followLine = "推荐采纳: " + followTxt
+			m.followLbl, m.followVal = "听从推荐战绩: ", "样本不足"
+			if sum.FollowTotal > 0 {
+				m.followVal = fmt.Sprintf("%d胜 %d负 (%d屏)", sum.FollowWins, max(0, sum.FollowTotal-sum.FollowWins), sum.FollowTotal)
+			}
+			m.overLbl, m.overVal = "改选他卡战绩: ", "样本不足"
+			if sum.OverrideTotal > 0 {
+				m.overVal = fmt.Sprintf("%d胜 %d负 (%d屏)", sum.OverrideWins, max(0, sum.OverrideTotal-sum.OverrideWins), sum.OverrideTotal)
+			}
+		} else {
+			followTxt := "—"
+			if sum.ResolvedOffers > 0 {
+				followTxt = fmt.Sprintf("%.0f%% (%d/%d)", sum.FollowRate*100, sum.FollowedOffers, sum.ResolvedOffers)
+			}
+			m.followLine = "推荐采纳率: " + followTxt
+			m.followLbl, m.followVal = "听从推荐胜率: ", "样本不足"
+			if sum.FollowTotal > 0 {
+				m.followVal = fmt.Sprintf("%.1f%% (%d/%d)", sum.FollowWinRate*100, sum.FollowWins, sum.FollowTotal)
+			}
+			m.overLbl, m.overVal = "改选他卡胜率: ", "样本不足"
+			if sum.OverrideTotal > 0 {
+				m.overVal = fmt.Sprintf("%.1f%% (%d/%d)", sum.OverrideWinRate*100, sum.OverrideWins, sum.OverrideTotal)
+			}
+		}
+		m.extraLine = fmt.Sprintf("社区组合触发 %d 次 · 记录刷新 %d 次(采纳建议 %d 次)", sum.ComboHits, sum.RerollCount, sum.RerollFollowed)
+		for i, rk := range sum.ByRecKind {
+			if i >= 4 {
+				break
+			}
+			rowTxt := fmt.Sprintf("· %s: %d 屏 / 采纳 %d 次", recByCN(rk.RecBy, hideWR), rk.Offers, rk.Follows)
+			if rk.FollowGames > 0 {
+				if hideWR {
+					rowTxt += fmt.Sprintf(" · %d胜 %d负", rk.FollowWins, max(0, rk.FollowGames-rk.FollowWins))
+				} else {
+					rowTxt += fmt.Sprintf(" · 胜率 %.0f%%", rk.FollowWinRate*100)
+				}
+			}
+			m.recKindRow = append(m.recKindRow, rowTxt)
+		}
+	}
+	for i, ch := range sum.TopChamps {
+		if i >= 5 {
+			break
+		}
+		if hideWR {
+			m.champStats = append(m.champStats, fmt.Sprintf("%d 场 · %d胜 %d负", ch.Games, ch.Wins, max(0, ch.Games-ch.Wins)))
+		} else {
+			m.champStats = append(m.champStats, fmt.Sprintf("%d 场 · %.0f%% 胜率", ch.Games, ch.WinRate*100))
+		}
+	}
+	for i, ag := range sum.TopAugs {
+		if i >= 5 {
+			break
+		}
+		st := fmt.Sprintf("选 %d 次", ag.Picks)
+		if !hideWR && ag.Picks > 0 {
+			st += fmt.Sprintf(" · 胜率 %.0f%%", ag.WinRate*100)
+		}
+		m.augStats = append(m.augStats, st)
+	}
+	m.tabDiag = fmt.Sprintf("本局读 %d 次 / 已选 %d 张", sum.Health.TabReads, sum.Health.TabSelfPicks)
+	if sum.SelfTabFound > 0 {
+		if hideWR {
+			m.tabDiag = fmt.Sprintf("自准 %d/%d", sum.SelfTabRight, sum.SelfTabFound)
+			if sum.OtherTabFound > 0 {
+				m.tabDiag += fmt.Sprintf(" · 他 %d/%d", sum.OtherTabRight, sum.OtherTabFound)
+			}
+		} else {
+			m.tabDiag = fmt.Sprintf("自准 %.0f%%(%d/%d)", sum.SelfTabPrec*100, sum.SelfTabRight, sum.SelfTabFound)
+			if sum.OtherTabFound > 0 {
+				m.tabDiag += fmt.Sprintf(" · 他 %.0f%%", sum.OtherTabPrec*100)
+			}
+		}
+	}
+	return m
+}
+
 // drawReviewWithSummary 纯绘制入口(接收显式 reviewSummary, 便于 panel_ui_test.go 与 panelperf_test.go 离线回归)。
 func drawReviewWithSummary(sum reviewSummary, W, pad, viewH, scrollY, bodyTop int, sc float64, hideWR bool) (*canvas, []panelHit, int) {
 	px := func(v float64) int { return int(math.Round(v * sc)) }
 	full := newCanvas(W, px(1400))
 	p := &panelPainter{cv: full, W: W, pad: pad, sc: sc, yOff: bodyTop - scrollY}
+	m := buildReviewTextModel(sum, hideWR)
 	y := px(6)
 
 	// 顶部操作栏: 隐私说明 + 手动刷新
@@ -90,35 +259,20 @@ func drawReviewWithSummary(sum reviewSummary, W, pad, viewH, scrollY, bodyTop in
 	cardGap := px(6)
 	cardW := (W - pad*2 - cardGap*2) / 3
 	cardH := px(50)
-	drawKPI := func(idx int, title, val, sub string, valCol rgba4) {
+	for idx, kpi := range m.kpis {
 		cx := pad + idx*(cardW+cardGap)
 		full.fillRound(float64(cx), float64(y), float64(cx+cardW), float64(y+cardH), 4, hexc(0x0D1B2A, 0.92))
 		full.strokeRound(float64(cx)+0.5, float64(y)+0.5, float64(cx+cardW)-0.5, float64(y+cardH)-0.5, 4, 1, cGold5)
-		full.text(cx+px(8), y+px(5), title, px(9.5), false, cGrey1)
-		full.text(cx+px(8), y+px(19), val, px(14), true, valCol)
-		if sub != "" {
-			full.text(cx+px(8), y+px(36), sub, px(9), false, cGrey15)
+		full.text(cx+px(8), y+px(5), kpi.title, px(9.5), false, cGrey1)
+		full.text(cx+px(8), y+px(19), kpi.val, px(14), true, kpi.valCol)
+		if kpi.sub != "" {
+			full.text(cx+px(8), y+px(36), kpi.sub, px(9), false, cGrey15)
 		}
 	}
-	wrTxt, wrCol := "—", cGrey1
-	if sum.TotalGames > 0 {
-		wrTxt = fmt.Sprintf("%.1f%%", sum.WinRate*100)
-		wrCol = cBlue2
-		if sum.WinRate < 0.5 {
-			wrCol = cAmber
-		}
-	}
-	drawKPI(0, "记录对局", itoa(sum.TotalGames)+" 场", fmt.Sprintf("%d胜 %d负", sum.Wins, max(0, sum.TotalGames-sum.Wins)), cGold1)
-	drawKPI(1, "海克斯胜率", wrTxt, "本机结算统计", wrCol)
-	styleSub := fmt.Sprintf("近 %d 场画像", sum.StyleGames)
-	if sum.StyleGames < 6 {
-		styleSub = "样本不足 6 场"
-	}
-	drawKPI(2, "自动风格", sum.StyleLabel, styleSub, cGold2)
 	y += cardH + px(8)
 
-	if sum.StyleWhy != "" {
-		for _, line := range wrapLines("风格依据: "+sum.StyleWhy, px(10.5), W-pad*2, false) {
+	if m.styleLine != "" {
+		for _, line := range wrapLines(m.styleLine, px(10.5), W-pad*2, false) {
 			full.text(pad, y, line, px(10.5), false, cGrey1)
 			y += px(16)
 		}
@@ -128,48 +282,28 @@ func drawReviewWithSummary(sum reviewSummary, W, pad, viewH, scrollY, bodyTop in
 	// 2. 海克斯三选一决策复盘
 	y = p.section(y, "三选一决策复盘", fmt.Sprintf("共 %d 屏 · 对账 %d 屏", sum.TotalOffers, sum.ResolvedOffers))
 	if sum.TotalOffers == 0 {
-		full.text(pad, y, "完成海克斯大乱斗对局后自动在本机统计，", px(11), false, cGrey1)
+		full.text(pad, y, m.emptyLine1, px(11), false, cGrey1)
 		y += px(17)
-		full.text(pad, y, "可对比「听从推荐」与「改选他卡」的实战胜率。", px(11), false, cGrey1)
+		full.text(pad, y, m.emptyLine2, px(11), false, cGrey1)
 		y += px(22)
 	} else {
-		followTxt := "—"
-		if sum.ResolvedOffers > 0 {
-			followTxt = fmt.Sprintf("%.0f%% (%d/%d)", sum.FollowRate*100, sum.FollowedOffers, sum.ResolvedOffers)
-		}
-		full.text(pad, y, "推荐采纳率: "+followTxt, px(11.5), true, cGold1)
+		full.text(pad, y, m.followLine, px(11.5), true, cGold1)
 		y += px(18)
 
-		fWR := "样本不足"
-		if sum.FollowTotal > 0 {
-			fWR = fmt.Sprintf("%.1f%% (%d/%d)", sum.FollowWinRate*100, sum.FollowWins, sum.FollowTotal)
-		}
-		oWR := "样本不足"
-		if sum.OverrideTotal > 0 {
-			oWR = fmt.Sprintf("%.1f%% (%d/%d)", sum.OverrideWinRate*100, sum.OverrideWins, sum.OverrideTotal)
-		}
-		full.text(pad, y, "听从推荐胜率: ", px(11), false, cGrey1)
-		full.text(pad+px(84), y, fWR, px(11), true, cBlue2)
+		full.text(pad, y, m.followLbl, px(11), false, cGrey1)
+		full.text(pad+px(84), y, m.followVal, px(11), true, cBlue2)
 		y += px(17)
-		full.text(pad, y, "改选他卡胜率: ", px(11), false, cGrey1)
-		full.text(pad+px(84), y, oWR, px(11), true, cAmber)
+		full.text(pad, y, m.overLbl, px(11), false, cGrey1)
+		full.text(pad+px(84), y, m.overVal, px(11), true, cAmber)
 		y += px(17)
 
-		extra := fmt.Sprintf("社区组合触发 %d 次 · 记录刷新 %d 次(采纳建议 %d 次)", sum.ComboHits, sum.RerollCount, sum.RerollFollowed)
-		for _, line := range wrapLines(extra, px(10.5), W-pad*2, false) {
+		for _, line := range wrapLines(m.extraLine, px(10.5), W-pad*2, false) {
 			full.text(pad, y, line, px(10.5), false, cGrey1)
 			y += px(16)
 		}
-		if len(sum.ByRecKind) > 0 {
+		if len(m.recKindRow) > 0 {
 			y += px(4)
-			for i, rk := range sum.ByRecKind {
-				if i >= 4 {
-					break
-				}
-				rowTxt := fmt.Sprintf("· %s: %d 屏 / 采纳 %d 次", recByCN(rk.RecBy, hideWR), rk.Offers, rk.Follows)
-				if rk.FollowGames > 0 {
-					rowTxt += fmt.Sprintf(" · 胜率 %.0f%%", rk.FollowWinRate*100)
-				}
+			for _, rowTxt := range m.recKindRow {
 				full.text(pad+px(4), y, rowTxt, px(10.5), false, cGrey1)
 				y += px(16)
 			}
@@ -178,37 +312,28 @@ func drawReviewWithSummary(sum reviewSummary, W, pad, viewH, scrollY, bodyTop in
 	}
 
 	// 3. 常用英雄 & 高频海克斯
-	if len(sum.TopChamps) > 0 {
+	if len(m.champStats) > 0 {
 		y = p.section(y, "常用英雄", "按本机记录场次")
 		is := px(26)
-		for i, ch := range sum.TopChamps {
-			if i >= 5 {
-				break
-			}
+		for i, st := range m.champStats {
+			ch := sum.TopChamps[i]
 			if c := champByID(ch.ChampID); c != nil {
 				full.imageRound(pad, y, getIcon(champSrc(c), is))
 			}
 			full.text(pad+is+px(8), y+px(4), ch.Name, px(11.5), true, cGold1)
-			st := fmt.Sprintf("%d 场 · %.0f%% 胜率", ch.Games, ch.WinRate*100)
 			sw, _ := textSize(st, px(10.5), false)
 			full.text(W-pad-sw, y+px(5), st, px(10.5), false, cBlue1)
 			y += is + px(5)
 		}
 		y += px(4)
 	}
-	if len(sum.TopAugs) > 0 {
+	if len(m.augStats) > 0 {
 		y = p.section(y, "高频已选海克斯", "含赛后战绩自动对账")
 		is := px(24)
-		for i, ag := range sum.TopAugs {
-			if i >= 5 {
-				break
-			}
+		for i, st := range m.augStats {
+			ag := sum.TopAugs[i]
 			full.image(pad, y, getIcon(augSrc(ag.AugID), is), 1, false)
 			full.text(pad+is+px(8), y+px(3), trimRunes(ag.Name, 12), px(11), true, cGold1)
-			st := fmt.Sprintf("选 %d 次", ag.Picks)
-			if !hideWR && ag.Picks > 0 {
-				st += fmt.Sprintf(" · 胜率 %.0f%%", ag.WinRate*100)
-			}
 			sw, _ := textSize(st, px(10.5), false)
 			full.text(W-pad-sw, y+px(4), st, px(10.5), false, cGrey1)
 			y += is + px(5)
@@ -247,14 +372,7 @@ func drawReviewWithSummary(sum reviewSummary, W, pad, viewH, scrollY, bodyTop in
 	}
 	diagLine(blkCol, "画面截屏", blkVal)
 
-	tabVal := fmt.Sprintf("本局读 %d 次 / 已选 %d 张", h.TabReads, h.TabSelfPicks)
-	if sum.SelfTabFound > 0 {
-		tabVal = fmt.Sprintf("自准 %.0f%%(%d/%d)", sum.SelfTabPrec*100, sum.SelfTabRight, sum.SelfTabFound)
-		if sum.OtherTabFound > 0 {
-			tabVal += fmt.Sprintf(" · 他 %.0f%%", sum.OtherTabPrec*100)
-		}
-	}
-	diagLine(cBlue2, "Tab 计分板", tabVal)
+	diagLine(cBlue2, "Tab 计分板", m.tabDiag)
 
 	sideStr := "右下"
 	if h.RelicOnLeft {

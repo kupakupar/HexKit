@@ -341,7 +341,10 @@ func drawBrowseList(db *recoDB, bs panelBrowseState, W, pad, viewH, scrollY, bod
 			cid := c.ID
 			tip := fmt.Sprintf("查看 %s(%s) 的海克斯强度、出装与社区组合", c.Title, c.Key)
 			p.hits = append(p.hits, panelHit{pad, ry, W - pad - px(6), ry + rowH - px(4), tip, func() {
-				browseUpdate(func(b *panelBrowseState) { b.selectedChamp = cid })
+				browseUpdate(func(b *panelBrowseState) {
+					b.selectedChamp = cid
+					b.selectedAug = ""
+				})
 				panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
 			}, false})
 		}
@@ -377,7 +380,10 @@ func drawBrowseList(db *recoDB, bs panelBrowseState, W, pad, viewH, scrollY, bod
 			aid := it.id
 			tip := fmt.Sprintf("查看「%s」详情、分轮曲线与最适配英雄", a.Name)
 			p.hits = append(p.hits, panelHit{pad, ry, W - pad - px(6), ry + rowH - px(4), tip, func() {
-				browseUpdate(func(b *panelBrowseState) { b.selectedAug = aid })
+				browseUpdate(func(b *panelBrowseState) {
+					b.selectedAug = aid
+					b.selectedChamp = 0
+				})
 				panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
 			}, false})
 		}
@@ -572,6 +578,7 @@ func drawBrowseChampDetail(db *recoDB, c *dbChamp, bs panelBrowseState, W, pad, 
 		y = drawChampAugSection(p, db, c, y, hideWR, func(aid string) {
 			browseUpdate(func(b *panelBrowseState) {
 				b.mode = 1
+				b.selectedChamp = 0
 				b.selectedAug = aid
 			})
 			panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
@@ -702,6 +709,7 @@ func drawBrowseAugDetail(db *recoDB, augID string, a *dbAug, W, pad, viewH, scro
 			p.icon(x, y, is, champSrc(c), tip, func() {
 				browseUpdate(func(b *panelBrowseState) {
 					b.mode = 0
+					b.selectedAug = ""
 					b.selectedChamp = cid
 				})
 				panelStateUpdate(func(st *panelUIState) { st.scrollY = 0 })
