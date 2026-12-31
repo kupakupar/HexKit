@@ -1,7 +1,8 @@
 // userprefs.go — 按英雄持久化的用户出装偏好（锁流派、偏好鞋、屏蔽情境装）
 //
-// 持久化文件: %LOCALAPPDATA%\HexKit\user_prefs.json，统一经 internal/atomicfile 原子落盘，
-// 严格遵守锁外写盘（userPrefs.mu 只保护内存副本，落盘由独立 saveMu 串行）。
+// 持久化文件: %LOCALAPPDATA%\HexKit\user_prefs.json，统一经 internal/atomicfile 原子落盘。
+// 严格单向锁序: userPrefs.saveMu -> userPrefs.mu（对齐 session.go variantSaveMu -> session.mu），
+// 写操作在 saveMu 下串行化 RMW 与锁外写盘，杜绝并发覆盖和旧快照乱序落盘。
 package main
 
 import (
@@ -81,9 +82,29 @@ func userPrefsSnapshotLocked() userPrefsFile {
 	return out
 }
 
-func userPrefsSave(path string, snap userPrefsFile) error {
+// updateChampPrefs 统一单向锁序(saveMu -> mu)串行执行 读-改-写 与锁外原子落盘。
+func updateChampPrefs(champID int, fn func(*champPrefs)) error {
+	if champID <= 0 {
+		return nil
+	}
+	key := strconv.Itoa(champID)
 	userPrefs.saveMu.Lock()
 	defer userPrefs.saveMu.Unlock()
+
+	userPrefs.mu.Lock()
+	userPrefsEnsureLoadedLocked()
+	p := cloneChampPrefs(userPrefs.champs[key])
+	fn(&p)
+	p = cleanChampPrefs(p)
+	if p.empty() {
+		delete(userPrefs.champs, key)
+	} else {
+		userPrefs.champs[key] = cloneChampPrefs(p)
+	}
+	snap := userPrefsSnapshotLocked()
+	path := userPrefsPath()
+	userPrefs.mu.Unlock()
+
 	return atomicfile.WriteJSON(path, snap, "  ")
 }
 
@@ -100,36 +121,24 @@ func getChampPrefs(champID int) champPrefs {
 
 // setChampPrefs 覆写指定英雄的出装偏好并原子落盘（全空时自动删除该英雄条目）。
 func setChampPrefs(champID int, p champPrefs) error {
-	if champID <= 0 {
-		return nil
-	}
-	p = cleanChampPrefs(p)
-	key := strconv.Itoa(champID)
-	userPrefs.mu.Lock()
-	userPrefsEnsureLoadedLocked()
-	if p.empty() {
-		delete(userPrefs.champs, key)
-	} else {
-		userPrefs.champs[key] = cloneChampPrefs(p)
-	}
-	snap := userPrefsSnapshotLocked()
-	path := userPrefsPath()
-	userPrefs.mu.Unlock()
-	return userPrefsSave(path, snap)
+	cp := cloneChampPrefs(p)
+	return updateChampPrefs(champID, func(cur *champPrefs) {
+		*cur = cp
+	})
 }
 
 // setChampLockVariant 设置或清除指定英雄的锁定流派（空串解除锁定）。
 func setChampLockVariant(champID int, vid string) error {
-	p := getChampPrefs(champID)
-	p.LockVariant = vid
-	return setChampPrefs(champID, p)
+	return updateChampPrefs(champID, func(cur *champPrefs) {
+		cur.LockVariant = vid
+	})
 }
 
 // setChampPrefBoot 设置或清除指定英雄的偏好鞋（空串清除）。
 func setChampPrefBoot(champID int, bootID string) error {
-	p := getChampPrefs(champID)
-	p.PrefBoot = bootID
-	return setChampPrefs(champID, p)
+	return updateChampPrefs(champID, func(cur *champPrefs) {
+		cur.PrefBoot = bootID
+	})
 }
 
 // toggleChampBanItem 切换指定英雄屏蔽某件情境装的状态，返回切换后是否处于屏蔽态。
@@ -137,19 +146,22 @@ func toggleChampBanItem(champID int, itemID string) (bool, error) {
 	if champID <= 0 || itemID == "" {
 		return false, nil
 	}
-	p := getChampPrefs(champID)
-	idx := slices.Index(p.BanItems, itemID)
 	banned := false
-	if idx >= 0 {
-		p.BanItems = slices.Delete(p.BanItems, idx, idx+1)
-	} else {
-		p.BanItems = append(p.BanItems, itemID)
-		banned = true
-	}
-	return banned, setChampPrefs(champID, p)
+	err := updateChampPrefs(champID, func(cur *champPrefs) {
+		if idx := slices.Index(cur.BanItems, itemID); idx >= 0 {
+			cur.BanItems = slices.Delete(cur.BanItems, idx, idx+1)
+			banned = false
+		} else {
+			cur.BanItems = append(cur.BanItems, itemID)
+			banned = true
+		}
+	})
+	return banned, err
 }
 
 func resetChampPrefsForTest() {
+	userPrefs.saveMu.Lock()
+	defer userPrefs.saveMu.Unlock()
 	userPrefs.mu.Lock()
 	userPrefs.loadedDir = ""
 	userPrefs.champs = nil

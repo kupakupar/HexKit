@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 )
@@ -128,6 +130,66 @@ func TestUserPrefsPersistenceAndItemPlan(t *testing.T) {
 					seenGrp[g.name] = r.ID
 				}
 			}
+		}
+	}
+}
+
+// 并发写回归测试: 多协程同时写同英雄不同字段与不同屏蔽装, 绝不发生 RMW 丢更新或旧快照覆盖磁盘
+func TestUserPrefsConcurrentWrites(t *testing.T) {
+	origDir := os.Getenv("HEXKIT_DATADIR")
+	tmp := t.TempDir()
+	_ = os.Setenv("HEXKIT_DATADIR", tmp)
+	resetChampPrefsForTest()
+	defer func() {
+		_ = os.Setenv("HEXKIT_DATADIR", origDir)
+		resetChampPrefsForTest()
+	}()
+
+	banIDs := []string{"3072", "3156", "3157", "3102", "3036", "3033", "3089", "3135"}
+	var wg sync.WaitGroup
+	wg.Add(len(banIDs) + 3)
+	go func() {
+		defer wg.Done()
+		if err := setChampLockVariant(145, "mayhem"); err != nil {
+			t.Errorf("并发 setChampLockVariant 失败: %v", err)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if err := setChampPrefBoot(145, "3111"); err != nil {
+			t.Errorf("并发 setChampPrefBoot 失败: %v", err)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		// 并发读取不得死锁或读到脏切片
+		for i := 0; i < 20; i++ {
+			_ = getChampPrefs(145)
+		}
+	}()
+	for _, id := range banIDs {
+		itemID := id
+		go func() {
+			defer wg.Done()
+			if _, err := toggleChampBanItem(145, itemID); err != nil {
+				t.Errorf("并发 toggleChampBanItem(%s) 失败: %v", itemID, err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	// 清空内存缓存后从磁盘重读, 核对所有并发修改全部完整落盘无丢失
+	resetChampPrefsForTest()
+	got := getChampPrefs(145)
+	if got.LockVariant != "mayhem" || got.PrefBoot != "3111" {
+		t.Fatalf("并发写后磁盘 LockVariant/PrefBoot 丢失: %+v", got)
+	}
+	if len(got.BanItems) != len(banIDs) {
+		t.Fatalf("并发写后磁盘 BanItems 丢失更新: got %v want %d 项", got.BanItems, len(banIDs))
+	}
+	for _, id := range banIDs {
+		if !slices.Contains(got.BanItems, id) {
+			t.Errorf("磁盘缺失并发写入的屏蔽装 %s: %v", id, got.BanItems)
 		}
 	}
 }
