@@ -178,7 +178,7 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 	variantTags := map[string]int{}
 	mayhemPatch := map[string]int{}
 	var mayhemMiss []string
-	mayhemCarry := 0
+	mayhemOPGG, mayhemAM, mayhemCarry := 0, 0, 0
 	oldDB := g.loadOldDB()
 	augPatch := map[string]int{}
 	var augMiss []string
@@ -188,7 +188,14 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 	}
 	var amMiss []string
 	defer func() {
+		g.mayhemFresh = mayhemOPGG + mayhemAM
 		finishAramgg(db)
+		augPatch = map[string]int{}
+		for _, c := range db.Champions {
+			if len(c.AWR) > 0 && c.AWRPatch != "" {
+				augPatch[c.AWRPatch]++
+			}
+		}
 		best, bestN := "", 0
 		for p, n := range augPatch {
 			if n > bestN {
@@ -222,11 +229,12 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 		if nTW > 0 {
 			db.Sources["augwr_tw"] = "arammeta 台服每英雄海克斯胜率 " + g.am.patch
 		}
+		mayhemSrcNote := fmt.Sprintf("OP.GG %d / arammeta %d", mayhemOPGG, mayhemAM)
 		db.Meta = map[string]*outMeta{
 			"static":   {Patch: db.DDragon, Note: "Data Dragon zh_CN 英雄/装备/符文/召唤师技能"},
 			"tiers":    {Patch: db.Patch, Date: db.StatsDate, Note: "iesdev aram_mayhem_*: 每英雄海克斯档位(估计模型的先验)、装备档位、全局海克斯档位"},
 			"builds":   {Patch: db.Patch, Date: db.StatsDate, Note: "iesdev champion_builds 极地大乱斗(450) 流派/符文/技能/召唤师技能"},
-			"mayhem":   {Patch: strings.Join(keysOf(mayhemPatch), "/"), Note: "OP.GG ARAM_MAYHEM 每英雄 核心组合/鞋/出门装/单件热度/召唤师技能/技能加点" + carryNote(mayhemCarry)},
+			"mayhem":   {Patch: strings.Join(keysOf(mayhemPatch), "/"), Note: "海克斯实战出装(" + mayhemSrcNote + ") 每英雄 核心组合/鞋/出门装/单件热度/召唤师技能/技能加点" + carryNote(mayhemCarry)},
 			"augwr":    {Patch: best, Note: fmt.Sprintf("aramgg 每英雄海克斯历史胜率(玩家客户端匿名上传, 地区 WORLD, ≥255 局; 取自%s); 版本分布 %v", g.aramggVia(), augPatch)},
 			"champwr":  {Patch: cnVer, Date: cnDate, Note: "aramgg champions-stats 国服海克斯英雄胜率(来源 tencent CN), 英雄档位由它按固定切点推出"},
 			"augwr_tw": {Patch: g.am.patch, Note: "arammeta 台服每英雄海克斯胜率(公开数据文件, 收缩值按分轮原始值/反收缩还原) " + g.am.note},
@@ -240,7 +248,7 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 		for _, m := range augMiss {
 			log.Printf("  海克斯胜率缺失: %s", m)
 		}
-		log.Printf("海克斯大乱斗出装(OP.GG): %d 个英雄有数据, 版本分布 %v(其中 %d 个样本不够、沿用上一份库); 缺 %d 个", sumMap(mayhemPatch), mayhemPatch, mayhemCarry, len(mayhemMiss))
+		log.Printf("海克斯大乱斗出装(%s): %d 个英雄有数据, 版本分布 %v(其中 %d 个样本不够、沿用上一份库); 缺 %d 个", mayhemSrcNote, sumMap(mayhemPatch), mayhemPatch, mayhemCarry, len(mayhemMiss))
 		for _, m := range mayhemMiss {
 			log.Printf("  海克斯出装缺失: %s", m)
 		}
@@ -249,7 +257,7 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 			ps = append(ps, p)
 		}
 		sort.Strings(ps)
-		db.Sources["mayhem"] = "OP.GG 海克斯大乱斗(ARAM_MAYHEM) 装备统计 " + strings.Join(ps, "/")
+		db.Sources["mayhem"] = "海克斯大乱斗(ARAM_MAYHEM) 实战装备统计(" + mayhemSrcNote + ") " + strings.Join(ps, "/")
 	}()
 	for i, id := range ids {
 		if len(only) > 0 && !only[id] {
@@ -342,20 +350,24 @@ func (g *generator) buildChampions(db *outDB, champs map[string]*ddChamp, augEna
 			}
 			c.Variants = append(c.Variants, v)
 		}
-		// 海克斯大乱斗队列的出装(OP.GG); 样本不够或解析失败时沿用上一份库里上个版本以内的(新版本头一两周 OP.GG 样本很少,
-		// 4.0 上线第三天只有 21/173 个英雄够数), 也没有就不加, 运行时退回极地大乱斗出装
-		if mv, patch, err := g.opggMayhemVariant(db, c, dc.ID); err != nil {
-			if ov := carryMayhemVariant(db, oldDB, id); ov != nil {
-				c.Variants = append(c.Variants, ov)
-				mayhemPatch[ov.Patch]++
-				mayhemCarry++
-			} else {
-				mayhemMiss = append(mayhemMiss, dc.Name+"("+err.Error()+")")
-			}
-		} else {
+		// 海克斯大乱斗队列的出装: 优先 OP.GG; 样本不够/失败时直接由已下载的 arammeta 实战出装接管;
+		// 两源均不可用才沿用上一份库里上个版本以内的, 也没有就不加(运行时退回极地大乱斗出装)
+		if mv, patch, err := g.opggMayhemVariant(db, c, dc.ID); err == nil {
 			mv.Patch = patch
 			c.Variants = append(c.Variants, mv)
 			mayhemPatch[patch]++
+			mayhemOPGG++
+		} else if amv, amP, amErr := g.buildArammetaMayhemVariant(db, c, id, dc.ID); amErr == nil {
+			amv.Patch = amP
+			c.Variants = append(c.Variants, amv)
+			mayhemPatch[amP]++
+			mayhemAM++
+		} else if ov := carryMayhemVariant(db, oldDB, id); ov != nil {
+			c.Variants = append(c.Variants, ov)
+			mayhemPatch[ov.Patch]++
+			mayhemCarry++
+		} else {
+			mayhemMiss = append(mayhemMiss, dc.Name+"(opgg:"+err.Error()+", am:"+amErr.Error()+")")
 		}
 		db.Champions[id] = c
 		if (i+1)%20 == 0 {

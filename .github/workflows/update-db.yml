@@ -244,6 +244,54 @@ jobs:
 
           /tmp/hexpub "${ARGS[@]}"
 
+      - name: Publish DB health report to Job Summary and emit warnings
+        if: always()
+        env:
+          HAS_ARAMGG_KEY: ${{ secrets.HEXKIT_ARAMGG_KEY != '' }}
+        run: |
+          set -euo pipefail
+          REPORT="work/state/v6/out/db_report.md"
+          if [ -f "${REPORT}" ]; then
+            {
+              echo "### Recommendation DB Health Report"
+              echo ""
+              cat "${REPORT}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "::warning::db_report.md not found after generation"
+          fi
+          DB_FILE="work/state/v6/out/reco_db.json"
+          if [ -f "${DB_FILE}" ]; then
+            python3 - <<'PY'
+          import json, os, re
+
+          db = json.load(open("work/state/v6/out/reco_db.json", encoding="utf-8"))
+          meta = db.get("meta") or {}
+
+          may_note = (meta.get("mayhem") or {}).get("note", "")
+          m = re.search(r"样本不够的\s*(\d+)\s*个英雄沿用", may_note)
+          if m and int(m.group(1)) > 50:
+              print(f"::warning::mayhem 出装沿用过多 ({m.group(1)} 个英雄): {may_note}")
+
+          augwr_note = (meta.get("augwr") or {}).get("note", "")
+          if os.environ.get("HAS_ARAMGG_KEY") == "true" and "官方数据 API" not in augwr_note:
+              print(f"::warning::aramgg 已降级至公开数据文件: {augwr_note}")
+
+          tw_note = (meta.get("augwr_tw") or {}).get("note", "")
+          n_tw = sum(1 for c in (db.get("champions") or {}).values() if c.get("mwr"))
+          if "不可信" in tw_note or n_tw < 100:
+              print(f"::warning::arammeta 台服数据异常 (n={n_tw}): {tw_note}")
+
+          tier_off = ((db.get("augModel") or {}).get("tierOff") or {})
+          if "0" in tier_off and abs(float(tier_off["0"])) > 0.01:
+              print(f"::warning::augModel.tierOff[\"0\"] 异常偏移: {tier_off['0']}")
+
+          n_stage = sum(1 for a in (db.get("augments") or {}).values() if a.get("stage"))
+          if n_stage < 100:
+              print(f"::warning::分轮修正覆盖偏低 ({n_stage} 张)")
+          PY
+          fi
+
       - name: Verify generated output and prune staging directory
         id: next
         env:

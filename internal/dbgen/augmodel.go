@@ -35,6 +35,7 @@ const (
 type augObs struct {
 	x, n, wr float64
 	stale    bool
+	gap      int // PatchGap(数据版本, 当前版本): 0=当前版本, 1=上个版本, >=2或<0=更早/跨赛季
 }
 
 func (o augObs) noise() float64 { return math.Max(o.wr*(1-o.wr), 0.16) / o.n }
@@ -75,13 +76,19 @@ func fitAugEstimates(db *outDB, amPatch string) {
 				if v, ok := c.AWRMinor[aid]; ok {
 					p = v
 				}
-				get(aid).g = &augObs{x: w[0] - c.AMean, n: w[1], wr: w[0], stale: p != cur}
+				gap := PatchGap(p, cur)
+				stale := p != cur && PatchGap(cur, p) <= 0
+				get(aid).g = &augObs{x: w[0] - c.AMean, n: w[1], wr: w[0], stale: stale, gap: gap}
 			}
 		}
 		if c.MMean > 0 {
-			stale := amPatch != cur || c.MPrevMix > 0.05
+			mGap := PatchGap(amPatch, cur)
+			stale := (amPatch != cur && PatchGap(cur, amPatch) <= 0) || c.MPrevMix > 0.05
+			if stale && mGap == 0 {
+				mGap = 1
+			}
 			for aid, w := range c.MWR {
-				get(aid).m = &augObs{x: w[0] - c.MMean, n: w[1], wr: w[0], stale: stale}
+				get(aid).m = &augObs{x: w[0] - c.MMean, n: w[1], wr: w[0], stale: stale, gap: mGap}
 			}
 		}
 		for aid := range c.Aug {
@@ -97,6 +104,9 @@ func fitAugEstimates(db *outDB, amPatch string) {
 		a := map[int]*acc{}
 		n := 0
 		for _, e := range ents {
+			if e.tier <= 0 { // 无 iesdev 档位不拟合: 先验固定为 0(英雄平均水平), 防止少数缺档位卡毒化全局先验
+				continue
+			}
 			for _, o := range []*augObs{e.g, e.m} {
 				if o == nil || (o.stale && !useStale) {
 					continue
@@ -168,7 +178,15 @@ func fitAugEstimates(db *outDB, amPatch string) {
 		gStale  bool
 		pickSig func(sg, sm float64) float64
 	}{{"aramgg 过时", true, func(sg, sm float64) float64 { return sg }}, {"台服过时", false, func(sg, sm float64) float64 { return sm }}} {
-		c2, sg2, sm2, n2 := covOf(func(e *ent) bool { return e.g.stale == dir.gStale && e.m.stale != dir.gStale })
+		c2, sg2, sm2, n2 := covOf(func(e *ent) bool {
+			if e.g.stale != dir.gStale || e.m.stale == dir.gStale {
+				return false
+			}
+			if dir.gStale {
+				return e.g.gap == 1
+			}
+			return e.m.gap == 1
+		})
 		if n2 >= 500 {
 			d := dir.pickSig(sg2, sm2) - c2
 			dSum += d * float64(n2)
@@ -204,10 +222,14 @@ func fitAugEstimates(db *outDB, amPatch string) {
 			}
 			d2 := 0.0
 			if o.stale {
-				d2 = stale
-				if a := db.Augments[e.aid]; a != nil && a.Changed == cur {
-					d2 = 4 * stale // 这个版本改过描述(数值/机制变了): 旧版本数据更不可信
+				mult := 1.0
+				if o.gap < 0 || o.gap >= 2 {
+					mult = 4.0 // 间隔 >=2 个版本或跨赛季: 大幅降权
 				}
+				if a := db.Augments[e.aid]; a != nil && a.Changed == cur {
+					mult = math.Max(mult, 4.0) // 这个版本改过描述(数值/机制变了): 旧版本数据更不可信
+				}
+				d2 = mult * stale
 			}
 			w := 1 / (o.noise() + d2)
 			num += w * (o.x - pr)

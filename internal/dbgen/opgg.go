@@ -124,7 +124,7 @@ func (g *generator) opggMayhemVariant(db *outDB, c *outChamp, key string) (*outV
 		if it != nil && it.Canon != "" {
 			s, it = it.Canon, db.Items[it.Canon]
 		}
-		if it == nil || !it.Final {
+		if it == nil || !it.Final || isQuestRewardItem(s, it) {
 			return "", nil
 		}
 		return s, it
@@ -326,7 +326,7 @@ func carryMayhemVariant(db, old *outDB, champID string) *outVariant {
 				if it != nil && it.Canon != "" {
 					x, it = it.Canon, db.Items[it.Canon]
 				}
-				if it == nil || !it.Final || it.Boots != boots {
+				if it == nil || !it.Final || it.Boots != boots || isQuestRewardItem(x, it) {
 					all = false
 					break
 				}

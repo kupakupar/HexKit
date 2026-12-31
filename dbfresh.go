@@ -46,6 +46,21 @@ func noteGameVersion(raw string) {
 	}
 }
 
+// isNextSeason 判断是否属于相邻新赛季主版本跃迁:
+// 常规主版本 +1 (如 16.24 → 17.1、26.24 → 27.1), 以及拳头年份化编号跃迁 (如 16.24 → 26.x / 27.1)
+func isNextSeason(oldMaj, newMaj int) bool {
+	if oldMaj <= 0 || newMaj <= oldMaj {
+		return false
+	}
+	if newMaj == oldMaj+1 {
+		return true
+	}
+	if oldMaj >= 14 && oldMaj <= 19 && (newMaj == oldMaj+10 || newMaj == oldMaj+11) {
+		return true
+	}
+	return false
+}
+
 // dbBehindGame 推荐库落后游戏几个版本(0 = 不落后或不知道)及两边的版本号
 func dbBehindGame() (int, string, string) {
 	gp, _ := gamePatch.Load().(string)
@@ -57,7 +72,7 @@ func dbBehindGame() (int, string, string) {
 	switch g := dbgen.PatchGap(dp, gp); {
 	case g > 0 && g <= 6:
 		return g, dp, gp
-	case g == 99 && majorOf(gp) == majorOf(dp)+1: // 新赛季(16.2x → 17.x)
+	case g == 99 && isNextSeason(majorOf(dp), majorOf(gp)): // 新赛季(16.2x → 17.x 或年份化 26.x / 27.x)
 		return 1, dp, gp
 	}
 	return 0, dp, gp // 不落后; 差得离谱(主版本差好几个)多半是版本号格式不同, 不提醒

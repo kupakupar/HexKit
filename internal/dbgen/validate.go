@@ -218,6 +218,9 @@ func buildReport(db *outDB) string {
 		for a := range c.AWR {
 			has[a] = true
 		}
+		for a := range c.MWR {
+			has[a] = true
+		}
 	}
 	for a := range db.Augments {
 		if !has[a] {

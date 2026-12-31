@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -127,7 +128,14 @@ func (g *generator) fetchH(url string, hdr map[string]string) ([]byte, error) {
 			return nil, fmt.Errorf("404 %s", url)
 		}
 		if strings.HasPrefix(url, aramggAPI) && (resp.StatusCode == 401 || resp.StatusCode == 429) {
-			log.Printf("aramgg 官方接口 HTTP %d(剩余额度 %s), 改用公开数据文件", resp.StatusCode, resp.Header.Get("x-credits-remaining"))
+			rem := resp.Header.Get("x-credits-remaining")
+			ra := resp.Header.Get("Retry-After")
+			if retry, wait := aramggAPIAction(resp.StatusCode, rem, ra, try); retry {
+				log.Printf("aramgg 官方接口 HTTP 429(剩余额度 %s, Retry-After=%q), 退避 %s 后重试一次", rem, ra, wait)
+				time.Sleep(wait)
+				continue
+			}
+			log.Printf("aramgg 官方接口 HTTP %d(剩余额度 %s), 改用公开数据文件", resp.StatusCode, rem)
 			return nil, errAramggAPI
 		}
 		if strings.HasPrefix(url, arammetaBase) && (resp.StatusCode == 429 || resp.StatusCode == 403) {
@@ -168,6 +176,30 @@ func (g *generator) fetchH(url string, hdr map[string]string) ([]byte, error) {
 		return b, nil
 	}
 	return nil, last
+}
+
+// aramggAPIAction 区分 401(坏 Key 立即降级) 与 429(余额为 0 立即降级; 有余额且首次遇到则退避重试一次)
+func aramggAPIAction(status int, creditsRemaining, retryAfter string, try int) (retry bool, wait time.Duration) {
+	if status != 429 {
+		return false, 0
+	}
+	if strings.TrimSpace(creditsRemaining) == "0" {
+		return false, 0
+	}
+	if try > 0 {
+		return false, 0
+	}
+	wait = 3 * time.Second
+	if secs, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && secs > 0 {
+		wait = time.Duration(secs) * time.Second
+		if wait < 2*time.Second {
+			wait = 2 * time.Second
+		}
+		if wait > 15*time.Second {
+			wait = 15 * time.Second
+		}
+	}
+	return true, wait
 }
 
 func (g *generator) fetchJSON(url string, v any) error {

@@ -43,6 +43,7 @@ type generator struct {
 	blocked       bool
 	aramggKeyBad  bool
 	aramggUsedAPI bool
+	mayhemFresh   int
 	am            arammetaState
 	cd            cdCatalog
 	httpc         *http.Client
@@ -199,7 +200,8 @@ func (g *generator) coverageRegression(db *outDB) string {
 	if json.Unmarshal(b, &old) != nil || old.DDragon != db.DDragon {
 		return ""
 	}
-	count := func(d *outDB) (may, wr, cn, tw, cb int) {
+	cur := patchMinor(db.DDragon)
+	count := func(d *outDB) (may, mayCur, wr, cn, tw, cb int) {
 		for _, c := range d.Champions {
 			if c == nil {
 				continue
@@ -207,6 +209,9 @@ func (g *generator) coverageRegression(db *outDB) string {
 			for _, v := range c.Variants {
 				if v != nil && v.Mode == "mayhem" {
 					may++
+					if v.Patch == "" || v.Patch == cur {
+						mayCur++
+					}
 				}
 			}
 			if len(c.AWR) > 0 {
@@ -222,11 +227,13 @@ func (g *generator) coverageRegression(db *outDB) string {
 		}
 		return
 	}
-	om, ow, oc, ot, ob := count(&old)
-	nm, nw, nc, nt, nb := count(db)
+	om, omCur, ow, oc, ot, ob := count(&old)
+	nm, _, nw, nc, nt, nb := count(db)
 	var bad []string
 	if nm*2 < om {
 		bad = append(bad, fmt.Sprintf("海克斯实战出装 %d→%d", om, nm))
+	} else if omCur > 0 && g.mayhemFresh*2 < omCur {
+		bad = append(bad, fmt.Sprintf("海克斯实战出装新抓 %d→%d(全部沿用旧库)", omCur, g.mayhemFresh))
 	}
 	if nw*2 < ow {
 		bad = append(bad, fmt.Sprintf("海克斯胜率 %d→%d", ow, nw))

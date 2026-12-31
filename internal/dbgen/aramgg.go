@@ -149,14 +149,65 @@ func (g *generator) buildAramggChamp(c *outChamp, id string, enabled map[string]
 	return c.AWRPatch, nil
 }
 
-// finishAramgg 估计模型的参数(运行时 augEstimate 用同一套):
-//
-//	先验 = 英雄均值 + 该海克斯 iesdev 本英雄档位的平均胜率差(按局数加权, 全体英雄算)
-//	估计 = (胜率×局数 + 先验×k)/(局数+k), 没样本 = 先验
-//	k = 单局方差 / 「胜率 - 先验」里扣掉抽样噪声后剩下的方差(经验贝叶斯)
+// finishAramgg 清理远古/跨赛季胜率条 → 拟合估计模型先验与收缩强度 → 校验各版本残差
 func finishAramgg(db *outDB) {
+	cur := patchMinor(db.DDragon)
+	droppedOld := 0
+	for _, c := range db.Champions {
+		if len(c.AWR) == 0 {
+			continue
+		}
+		changed := false
+		for aid := range c.AWR {
+			p := c.awrPatchOf[aid]
+			if p == "" {
+				if mp, ok := c.AWRMinor[aid]; ok {
+					p = mp
+				} else {
+					p = c.AWRPatch
+				}
+				if c.awrPatchOf == nil {
+					c.awrPatchOf = map[string]string{}
+				}
+				c.awrPatchOf[aid] = p
+			}
+			// 丢弃无版本号、间隔 >=2 个版本或跨赛季(gap==99)的远古条; 不删比 cur 更新的版本
+			if p == "" || (cur != "" && PatchGap(p, cur) >= 2) {
+				delete(c.AWR, aid)
+				delete(c.AWRMinor, aid)
+				delete(c.awrPatchOf, aid)
+				changed = true
+				droppedOld++
+			}
+		}
+		if changed {
+			games := map[string]float64{}
+			c.AWRPatch = ""
+			for aid, w := range c.AWR {
+				p := c.awrPatchOf[aid]
+				games[p] += w[1]
+				if games[p] > games[c.AWRPatch] {
+					c.AWRPatch = p
+				}
+			}
+			c.AWRMinor = map[string]string{}
+			for aid, p := range c.awrPatchOf {
+				if _, ok := c.AWR[aid]; ok && p != c.AWRPatch {
+					c.AWRMinor[aid] = p
+				}
+			}
+			if len(c.AWRMinor) == 0 {
+				c.AWRMinor = nil
+			}
+			c.AMean = awrMean(c.AWR)
+		}
+	}
+	if droppedOld > 0 {
+		log.Printf("aramgg 清理间隔 ≥2 版本/跨赛季远古条目 %d 条(当前 %s)", droppedOld, cur)
+	}
 	fitAugModel(db)
-	// 版本混用检查: 按档位先验校正后, 各版本的加权残差应接近 0
+	// 版本混用检查: 按档位先验校正后, 各有效样本版本(>=50000 局)的加权残差应接近 0
+	const minPatchCheckGames = 50000.0
 	res := map[string][2]float64{}
 	for _, c := range db.Champions {
 		for aid, w := range c.AWR {
@@ -164,29 +215,43 @@ func finishAramgg(db *outDB) {
 			if t == 0 {
 				continue
 			}
+			p := c.awrPatchOf[aid]
+			if p == "" {
+				p = c.AWRPatch
+			}
 			d := w[0] - (c.AMean + db.AugTierOff[strconv.Itoa(t)])
-			r := res[c.awrPatchOf[aid]]
-			res[c.awrPatchOf[aid]] = [2]float64{r[0] + d*w[1], r[1] + w[1]}
+			r := res[p]
+			res[p] = [2]float64{r[0] + d*w[1], r[1] + w[1]}
 		}
 	}
 	lo, hi := math.Inf(1), math.Inf(-1)
+	checked := 0
 	var parts []string
 	for p, r := range res {
 		if r[1] > 0 {
 			m := r[0] / r[1]
-			lo, hi = math.Min(lo, m), math.Max(hi, m)
 			parts = append(parts, fmt.Sprintf("%s %+.2f%%", p, m*100))
+			if r[1] >= minPatchCheckGames {
+				lo, hi = math.Min(lo, m), math.Max(hi, m)
+				checked++
+			}
 		}
 	}
 	sort.Strings(parts)
 	db.AugPatchCheck = "按档位先验校正后各版本残差: " + strings.Join(parts, " / ")
-	if len(parts) > 1 && hi-lo > 0.01 {
-		db.AugPatchCheck += " → 差距超过 1 个百分点, 每英雄只用局数最多的版本"
+	if checked > 1 && hi-lo > 0.01 {
+		db.AugPatchCheck += " → 差距超过 1 个百分点, 仅剔除比英雄多数版本更旧的条目(保留更新版本)"
 		for _, c := range db.Champions {
-			for aid := range c.AWRMinor {
-				delete(c.AWR, aid)
+			for aid, p := range c.AWRMinor {
+				if PatchGap(p, c.AWRPatch) > 0 { // 只删更旧版本, 绝不误删比多数版本更新的新版本数据
+					delete(c.AWR, aid)
+					delete(c.AWRMinor, aid)
+					delete(c.awrPatchOf, aid)
+				}
 			}
-			c.AWRMinor = nil
+			if len(c.AWRMinor) == 0 {
+				c.AWRMinor = nil
+			}
 			c.AMean = awrMean(c.AWR)
 		}
 		fitAugModel(db)
@@ -317,13 +382,28 @@ var (
 	markupRE  = regexp.MustCompile(`<[^>]+>`)
 )
 
-// augItems 海克斯描述里【】点名的「前提」装备 → 规范成装 id(点名小件时展开成用它合成的成装)
-func augItems(db *outDB, text string) []string {
+// isQuestRewardItem 商店买不到的任务奖励装备(如 994403 金铲铲、228002 沃格勒特的巫师帽、223069 虚空献祭、226668 终极九头蛇)
+func isQuestRewardItem(id string, it *outItem) bool {
+	if it == nil {
+		return false
+	}
+	return len(it.From) == 0 && len(id) >= 6 && (strings.HasPrefix(id, "22") || strings.HasPrefix(id, "99"))
+}
+
+// augItems 海克斯标题/描述里点名的「前提」装备 → 规范成装 id(点名小件时展开成用它合成的成装)
+// 过滤任务奖励/赠送装备(如金铲铲、沃格勒特的巫师帽、终极九头蛇), 同时覆盖「升级：X」与 <attention>/<keywordMajor>/<passive> 标签
+func augItems(db *outDB, name, text string) []string {
 	byName := map[string]string{}
 	for id, it := range db.Items {
+		if isQuestRewardItem(id, it) {
+			continue
+		}
 		c := id
 		if it.Canon != "" {
 			c = it.Canon
+		}
+		if cit := db.Items[c]; isQuestRewardItem(c, cit) {
+			continue
 		}
 		if old, ok := byName[it.Name]; !ok || len(c) < len(old) {
 			byName[it.Name] = c
@@ -332,7 +412,7 @@ func augItems(db *outDB, text string) []string {
 	// 小件 → 直接用它合成的物品
 	into := map[string][]string{}
 	for id, it := range db.Items {
-		if it.Canon != "" {
+		if it.Canon != "" || isQuestRewardItem(id, it) {
 			continue
 		}
 		for _, f := range it.From {
@@ -344,7 +424,7 @@ func augItems(db *outDB, text string) []string {
 	var add func(id string, depth int)
 	add = func(id string, depth int) {
 		it := db.Items[id]
-		if it == nil || depth > 3 || seen[id] {
+		if it == nil || depth > 3 || seen[id] || isQuestRewardItem(id, it) {
 			return
 		}
 		seen[id] = true
@@ -356,17 +436,63 @@ func augItems(db *outDB, text string) []string {
 			add(x, depth+1)
 		}
 	}
-	// 只要「前提」装备: 紧跟在「获得 / 合成为」后面的是赠送或任务奖励(如 时光发条：心之钢、终极九头蛇), 不算
-	text = markupRE.ReplaceAllString(text, "")
-	for _, m := range itemRefRE.FindAllStringSubmatchIndex(text, -1) {
-		before := []rune(text[:m[0]])
-		if len(before) > 12 {
-			before = before[len(before)-12:]
+	lookup := func(raw string) (string, bool) {
+		s := strings.TrimSpace(raw)
+		if id, ok := byName[s]; ok {
+			return id, true
 		}
-		if w := string(before); strings.Contains(w, "获得") || strings.Contains(w, "合成为") {
+		// 兼容 <passive>风暴狂涌 - 风啸</passive> 这类「装备名 - 被动名」写法
+		for _, sep := range []string{" - ", "—", "-"} {
+			if head, _, found := strings.Cut(s, sep); found {
+				if id, ok := byName[strings.TrimSpace(head)]; ok {
+					return id, true
+				}
+			}
+		}
+		return "", false
+	}
+	// 紧跟在「获得 / 合成为 / 奖励 / 成为」后面的是赠送或任务奖励, 不算前提(按句末截断, 避免前句「获得500金币。」误伤下句「装备无尽之刃」)
+	isRewardCtx := func(beforeRaw string) bool {
+		s := markupRE.ReplaceAllString(beforeRaw, "")
+		if idx := strings.LastIndexAny(s, "。！!\n"); idx >= 0 {
+			s = s[idx+1:]
+		}
+		r := []rune(s)
+		if len(r) > 12 {
+			r = r[len(r)-12:]
+		}
+		w := string(r)
+		return strings.Contains(w, "获得") || strings.Contains(w, "合成为") || strings.Contains(w, "奖励") || strings.Contains(w, "成为")
+	}
+
+	// 1) 标题「升级：装备名」(如 升级：无尽之刃 / 升级：死亡之舞 / 升级：风暴狂涌 / 升级：耀光)
+	for _, pfx := range []string{"升级：", "升级:"} {
+		if strings.HasPrefix(strings.TrimSpace(name), pfx) {
+			target := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), pfx))
+			if id, ok := lookup(target); ok {
+				add(id, 0)
+			}
+		}
+	}
+
+	// 2) 描述/tooltip 里 <attention>/<keywordMajor>/<passive> 标签中的装备名
+	tagItemRE := regexp.MustCompile(`<(?:attention|keywordMajor|passive)>([^<]+)</(?:attention|keywordMajor|passive)>`)
+	for _, m := range tagItemRE.FindAllStringSubmatchIndex(text, -1) {
+		if isRewardCtx(text[:m[0]]) {
 			continue
 		}
-		if id, ok := byName[strings.TrimSpace(text[m[2]:m[3]])]; ok {
+		if id, ok := lookup(text[m[2]:m[3]]); ok {
+			add(id, 0)
+		}
+	}
+
+	// 3) 去标签后的【装备名】
+	plainText := markupRE.ReplaceAllString(text, "")
+	for _, m := range itemRefRE.FindAllStringSubmatchIndex(plainText, -1) {
+		if isRewardCtx(plainText[:m[0]]) {
+			continue
+		}
+		if id, ok := lookup(plainText[m[2]:m[3]]); ok {
 			add(id, 0)
 		}
 	}

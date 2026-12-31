@@ -45,14 +45,14 @@ var descKW = []struct {
 }{
 	{regexp.MustCompile(`重伤`), "grievous"},
 	{regexp.MustCompile(`治疗和护盾强度|治疗与护盾强度`), "healshield"},
-	{regexp.MustCompile(`护盾`), "shield"},
+	{regexp.MustCompile(`救主灵刃|灵液护盾|获得\s*魔法护盾|魔法伤害护盾|为你提供.{0,12}护盾|提供一个.{0,12}护盾|转化为\s*护盾值|为附近友军提供.{0,16}护盾`), "shield"},
 	{regexp.MustCompile(`穿甲|护甲穿透`), "armpen"},
 	{regexp.MustCompile(`法术穿透|魔法穿透|无视目标\s*\d+%\s*的\s*魔法抗性`), "mpen"},
 	{regexp.MustCompile(`凝滞|无敌`), "stasis"},
 	{regexp.MustCompile(`韧性`), "tenacity"},
 	{regexp.MustCompile(`全能吸血|生命偷取`), "vamp"},
 	{regexp.MustCompile(`减速`), "slow"},
-	{regexp.MustCompile(`攻击特效|命中时`), "onhit"},
+	{regexp.MustCompile(`攻击特效`), "onhit"},
 	{regexp.MustCompile(`(目标|敌人|敌方英雄)(的)?\s*(最大|当前|已损失)生命值|\d+%\s*最大生命值的(魔法|物理|真实)伤害|敌方英雄的额外生命值`), "pctdmg"},
 	{regexp.MustCompile(`护甲降低|降低.{0,6}护甲|护甲削减`), "armpen"},
 	{regexp.MustCompile(`法术护盾|魔法护盾`), "spellshield"},
@@ -74,14 +74,53 @@ func onMap12(it *ddItem) bool {
 		it.RequiredAlly == "" && !it.Consumed
 }
 
-func (g *generator) buildItems(db *outDB, ver string) {
-	var raw struct {
-		Data map[string]*ddItem `json:"data"`
+func itemTagsOf(it *ddItem) (tags []string, boots bool) {
+	m := map[string]bool{}
+	for _, t := range it.Tags {
+		if v, ok := tagMap[t]; ok {
+			m[v] = true
+		}
 	}
-	must(g.fetchJSON(ddBase+"cdn/"+ver+"/data/zh_CN/item.json", &raw))
+	for s, v := range it.Stats {
+		if name, ok := statMap[s]; ok && v != 0 {
+			m[name] = true
+		}
+	}
+	desc := plain(it.Description)
+	for _, kw := range descKW {
+		if kw.re.MatchString(desc) {
+			m[kw.tag] = true
+		}
+	}
+	boots = m["boots"]
+	delete(m, "boots")
+	for t := range m {
+		tags = append(tags, t)
+	}
+	sort.Strings(tags)
+	return tags, boots
+}
+
+func mergeItemTags(a, b []string) []string {
+	m := map[string]bool{}
+	for _, t := range a {
+		m[t] = true
+	}
+	for _, t := range b {
+		m[t] = true
+	}
+	out := make([]string, 0, len(m))
+	for t := range m {
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func buildItemsFromDD(db *outDB, rawData map[string]*ddItem) (int, int) {
 	// 规范 id: 同名装备优先用基础 id(4 位), 其次 ARAM 专属变体(12xxxx); 77xxxx 是另一套旧版商店, 只做别名
 	byName := map[string][]string{}
-	for id, it := range raw.Data {
+	for id, it := range rawData {
 		if onMap12(it) {
 			byName[it.Name] = append(byName[it.Name], id)
 		}
@@ -109,33 +148,16 @@ func (g *generator) buildItems(db *outDB, ver string) {
 			canon[id] = ids[0]
 		}
 	}
-	for id, it := range raw.Data {
+	for id, it := range rawData {
 		if !onMap12(it) {
 			continue
 		}
-		tags := map[string]bool{}
-		for _, t := range it.Tags {
-			if m, ok := tagMap[t]; ok {
-				tags[m] = true
-			}
-		}
-		for s, v := range it.Stats {
-			if m, ok := statMap[s]; ok && v != 0 {
-				tags[m] = true
-			}
-		}
+		tl, boots := itemTagsOf(it)
 		desc := plain(it.Description)
-		for _, kw := range descKW {
-			if kw.re.MatchString(desc) {
-				tags[kw.tag] = true
-			}
-		}
-		boots := tags["boots"]
-		delete(tags, "boots")
 		// 成装: 不能再合成(或只能合成进本地图买不到的), 且 >= 2000 金; 二级鞋例外
 		final := true
 		for _, into := range it.Into {
-			if x := raw.Data[into]; x != nil && onMap12(x) {
+			if x := rawData[into]; x != nil && onMap12(x) {
 				final = false
 			}
 		}
@@ -147,11 +169,6 @@ func (g *generator) buildItems(db *outDB, ver string) {
 		if rank(id) == 9 {
 			final = false
 		}
-		var tl []string
-		for t := range tags {
-			tl = append(tl, t)
-		}
-		sort.Strings(tl)
 		o := &outItem{Name: it.Name, Gold: it.Gold.Total, Tags: tl, Desc: truncRunes(desc, 90),
 			Boots: boots, Final: final, From: it.From}
 		if c := canon[id]; c != id {
@@ -161,9 +178,9 @@ func (g *generator) buildItems(db *outDB, ver string) {
 		db.Items[id] = o
 	}
 	// 叠满层后变身的装备(炽天使之拥/魔切/末日寒冬等)商店里买不到, 局内出现时按前身算「已有」,
-	// 否则会被当成没见过的装备, 还会重新推荐前身
+	// 并把变身形态的新增能力标签(如炽天使/末日寒冬的护盾、魔切的攻击特效)合并回前身规范装备与别名
 	alias := 0
-	for id, it := range raw.Data {
+	for id, it := range rawData {
 		if db.Items[id] != nil || it.SpecialRecipe == 0 || !it.Maps["12"] {
 			continue
 		}
@@ -176,15 +193,31 @@ func (g *generator) buildItems(db *outDB, ver string) {
 		if base.Canon != "" {
 			c = base.Canon
 		}
-		db.Items[id] = &outItem{Name: it.Name, Gold: base.Gold, Tags: base.Tags, Desc: truncRunes(plain(it.Description), 90), Canon: c}
+		canonItem := db.Items[c]
+		tags := base.Tags
+		if !strings.HasPrefix(id, "77") {
+			tTags, _ := itemTagsOf(it)
+			tags = mergeItemTags(canonItem.Tags, tTags)
+			canonItem.Tags = tags
+		}
+		db.Items[id] = &outItem{Name: it.Name, Gold: base.Gold, Tags: tags, Desc: truncRunes(plain(it.Description), 90), Canon: c}
 		alias++
 	}
-	n := 0
+	nFinal := 0
 	for _, it := range db.Items {
 		if it.Final {
-			n++
+			nFinal++
 		}
 	}
+	return nFinal, alias
+}
+
+func (g *generator) buildItems(db *outDB, ver string) {
+	var raw struct {
+		Data map[string]*ddItem `json:"data"`
+	}
+	must(g.fetchJSON(ddBase+"cdn/"+ver+"/data/zh_CN/item.json", &raw))
+	n, alias := buildItemsFromDD(db, raw.Data)
 	log.Printf("装备: 嚎哭深渊可购 %d 件, 其中成装 %d 件, 变身装备别名 %d 件", len(db.Items)-alias, n, alias)
 }
 
@@ -348,7 +381,19 @@ func (g *generator) buildAugments(db *outDB) map[string]bool {
 		db.Removed = append(db.Removed, id)
 	}
 	sort.Strings(db.Removed)
-	gone := applyAramggAugs(db, lib, gt, removed, enabled, augmap, keep, ic.get)
+	// 游戏文件目录可用时, 以 kiwi.bin 为权威卡池白名单: 过滤 aramgg 列表里从未进过海克斯大乱斗的幽灵/竞技场卡(如 7001~7015)
+	skip := map[string]bool{}
+	for id := range removed {
+		skip[id] = true
+	}
+	if cdErr == nil && len(g.cd.all) >= 100 {
+		for id := range lib {
+			if !g.cd.all[id] {
+				skip[id] = true
+			}
+		}
+	}
+	gone := applyAramggAugs(db, lib, gt, skip, enabled, augmap, keep, ic.get)
 	if len(gone) > 0 {
 		sort.Strings(gone)
 		log.Printf("游戏文件里已经没有/不是三选一卡池的海克斯 %d 张, 去掉: %s", len(gone), strings.Join(gone, "、"))
@@ -413,7 +458,7 @@ func applyAramggAugs(db *outDB, lib map[string]*aramggAug, gt map[string]int, re
 		}
 		enabled[id] = true
 		o := &outAug{Name: a.DisplayName, Rarity: r, Tier: gt[id], Desc: truncRunes(plain(a.Description), 140),
-			Items: augItems(db, a.Description+a.Tooltip)}
+			Items: augItems(db, a.DisplayName, a.Description+"\n"+a.Tooltip)}
 		icon := strings.ToLower(a.IconLarge)
 		if icon != "" {
 			o.IconKey = strings.TrimSuffix(icon, ".png")

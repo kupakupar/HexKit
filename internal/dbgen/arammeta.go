@@ -27,7 +27,9 @@ import (
 	"log"
 	"math"
 	"net/url"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -56,10 +58,54 @@ type amEntry struct {
 	} `json:"slots"`
 }
 
+type amItemRef struct {
+	ID int `json:"id"`
+}
+
+type amClusterOpt struct {
+	ID   int     `json:"id"`
+	G    float64 `json:"g"`
+	WR   float64 `json:"wr"`
+	Pick float64 `json:"pick"`
+	Lane string  `json:"lane"`
+}
+
+type amClusterGroup struct {
+	NameZH  string         `json:"name_zh"`
+	G       float64        `json:"g"`
+	WR      float64        `json:"wr"`
+	Pick    float64        `json:"pick"`
+	Core    []amItemRef    `json:"core"`
+	Options []amClusterOpt `json:"options"`
+}
+
+type amBuildRow struct {
+	G     float64     `json:"g"`
+	WR    float64     `json:"wr"`
+	Pick  float64     `json:"pick"`
+	Items []amItemRef `json:"items"`
+}
+
+type amBuildData struct {
+	TotalGames  int
+	Groups      []amClusterGroup
+	Pairs       []amBuildRow
+	SingleItems []amBuildRow
+	Boots       []amBuildRow
+	Spells      []amBuildRow
+}
+
 type amChamp struct {
-	Pool []amEntry            `json:"poolAugments"`
-	Top  map[string][]amEntry `json:"top"`
-	Bot  map[string][]amEntry `json:"bot"`
+	Pool         []amEntry            `json:"poolAugments"`
+	Top          map[string][]amEntry `json:"top"`
+	Bot          map[string][]amEntry `json:"bot"`
+	ItemClusters *struct {
+		Groups []amClusterGroup `json:"groups"`
+	} `json:"itemClusters"`
+	Items       *struct{ Top []amBuildRow `json:"top"` } `json:"items"`
+	SingleItems *struct{ Top []amBuildRow `json:"top"` } `json:"singleItems"`
+	Boots       *struct{ Top []amBuildRow `json:"top"` } `json:"boots"`
+	Spells      *struct{ Top []amBuildRow `json:"top"` } `json:"spells"`
 }
 
 // amRaw 一个英雄从 arammeta 读到的东西(还原前)
@@ -83,13 +129,15 @@ type arammetaState struct {
 	raws  []*amRaw
 	note  string // 还原自检结论(db_report)
 	// 选取轮次(第几屏)统计: 海克斯 → 每轮 [Σ局数×(该轮胜率 - 这几轮合计胜率), Σ局数]; 跨英雄合并, 见 finishStage
-	stage map[string]*[4][2]float64
+	stage  map[string]*[4][2]float64
+	builds map[string]*amBuildData // 英雄 id → arammeta 实战出装统计(OP.GG 样本不足/失败时直接接管)
 }
 
 func (g *generator) arammetaInit() {
 	g.am = arammetaState{
-		start: time.Now(),
-		stage: map[string]*[4][2]float64{},
+		start:  time.Now(),
+		stage:  map[string]*[4][2]float64{},
+		builds: map[string]*amBuildData{},
 	}
 	var tl amTierList
 	if err := g.fetchJSON(arammetaBase+"tier-list.json", &tl); err != nil {
@@ -139,6 +187,25 @@ func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[strin
 		g.dropCache(u)
 		return fmt.Errorf("没有 poolAugments")
 	}
+	bd := &amBuildData{TotalGames: int(math.Round(tc.G))}
+	if m.ItemClusters != nil {
+		bd.Groups = m.ItemClusters.Groups
+	}
+	if m.Items != nil {
+		bd.Pairs = m.Items.Top
+	}
+	if m.SingleItems != nil {
+		bd.SingleItems = m.SingleItems.Top
+	}
+	if m.Boots != nil {
+		bd.Boots = m.Boots.Top
+	}
+	if m.Spells != nil {
+		bd.Spells = m.Spells.Top
+	}
+	if len(bd.Groups) > 0 || len(bd.Pairs) > 0 || len(bd.SingleItems) > 0 {
+		g.am.builds[id] = bd
+	}
 	r := &amRaw{id: id, c: c, b: tc.RawWR, prevMix: tc.PrevMix, pool: map[string]amEntry{}, known: map[string]int{}}
 	for _, e := range m.Pool {
 		aid := strconv.Itoa(e.ID)
@@ -159,8 +226,9 @@ func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[strin
 					continue
 				}
 				done[aid] = true
+				// 1) 胜场已知(用于核对反收缩 K): 要求全部槽位无 prev 污染且局数之和等于总局数
 				var sg, sw, wins float64
-				ok = true
+				knownOK := true
 				exactWins := true // 每轮 rawWr 四位小数, 局数 <1 万时才能唯一还原成整数胜场
 				for _, s := range e.Slots {
 					if s == nil || s.G == 0 {
@@ -168,7 +236,7 @@ func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[strin
 					}
 					if s.G < 0 || s.RawWR == nil || *s.RawWR < 0 || *s.RawWR > 1 || !finite(s.G, *s.RawWR) ||
 						(s.Prev != nil && *s.Prev != 0) { // 混了上个版本的局: g 是折算局数, 不是本版本的原始值
-						ok = false
+						knownOK = false
 						break
 					}
 					sg += s.G
@@ -176,24 +244,41 @@ func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[strin
 					wins += math.Round(s.G * *s.RawWR)
 					exactWins = exactWins && s.G < 1e4 && s.G == math.Trunc(s.G)
 				}
-				if !ok || sg <= 0 || sw <= 0 || sw >= sg { // 全胜/全败(小样本)不要
-					continue
-				}
-				if sg == e.G && exactWins {
+				if knownOK && sg > 0 && sw > 0 && sw < sg && sg == e.G && exactWins {
 					r.known[aid] = int(wins)
 				}
-				// 第 k 个 slot = 第 k 个选取位置选到它的对局; 各轮相对这几轮合计的偏差(只比轮次之间, 不要求分轮之和等于总局数)
-				if len(e.Slots) == 4 && sg >= 100 && sg <= e.G {
-					st := g.am.stage[aid]
-					if st == nil {
-						st = &[4][2]float64{}
-						g.am.stage[aid] = st
+				// 2) 第 k 个 slot = 第 k 个选取位置选到它的对局: 解耦单槽 prev 污染, 只跳过 prev>0 的单槽;
+				// 至少 2 个洁净槽位且洁净总场次 ≥100 即累计偏差(兼容未来 ≥4 槽, 取前 4 屏)
+				if len(e.Slots) >= 4 {
+					var sgC, swC float64
+					cleanCnt := 0
+					var clean [4]bool
+					for k := 0; k < 4; k++ {
+						s := e.Slots[k]
+						if s == nil || s.G <= 0 || s.RawWR == nil || *s.RawWR < 0 || *s.RawWR > 1 || !finite(s.G, *s.RawWR) {
+							continue
+						}
+						if s.Prev != nil && *s.Prev != 0 {
+							continue
+						}
+						clean[k] = true
+						cleanCnt++
+						sgC += s.G
+						swC += s.G * *s.RawWR
 					}
-					mean := sw / sg
-					for k, s := range e.Slots {
-						if s != nil && s.G > 0 && s.RawWR != nil {
-							st[k][0] += s.G * (*s.RawWR - mean)
-							st[k][1] += s.G
+					if cleanCnt >= 2 && sgC >= 100 && swC > 0 && swC < sgC && sgC <= e.G {
+						st := g.am.stage[aid]
+						if st == nil {
+							st = &[4][2]float64{}
+							g.am.stage[aid] = st
+						}
+						mean := swC / sgC
+						for k := 0; k < 4; k++ {
+							if clean[k] {
+								s := e.Slots[k]
+								st[k][0] += s.G * (*s.RawWR - mean)
+								st[k][1] += s.G
+							}
 						}
 					}
 				}
@@ -202,6 +287,249 @@ func (g *generator) buildArammetaChamp(c *outChamp, id string, enabled map[strin
 	}
 	g.am.raws = append(g.am.raws, r)
 	return nil
+}
+
+// arammetaMayhemVariant 从 arammeta 已下载的 champions/<id>.json 构造 Mode:"mayhem" 海克斯实战出装。
+// 当 OP.GG 样本塌陷/解析失败时直接接管, 严格过滤成装、规范 ID、非鞋、非不可买任务奖励装与伤害冲突装。
+func arammetaMayhemVariant(db *outDB, c *outChamp, b *amBuildData, patch string) (*outVariant, error) {
+	if b == nil {
+		return nil, fmt.Errorf("arammeta 无出装数据")
+	}
+	if b.TotalGames < 150 {
+		return nil, fmt.Errorf("arammeta 样本不足(%d 局)", b.TotalGames)
+	}
+	finalID := func(id int) (string, *outItem) {
+		s := strconv.Itoa(id)
+		it := db.Items[s]
+		if it != nil && it.Canon != "" {
+			s, it = it.Canon, db.Items[it.Canon]
+		}
+		if it == nil || !it.Final || isQuestRewardItem(s, it) {
+			return "", nil
+		}
+		return s, it
+	}
+	v := &outVariant{ID: "mayhem", Name: "海克斯实战", Tags: "海克斯实战", Mode: "mayhem", Patch: patch, Games: b.TotalGames}
+
+	// 1) 核心组合 + 第四件/备选(优先用 itemClusters.groups)
+	groups := append([]amClusterGroup(nil), b.Groups...)
+	sort.SliceStable(groups, func(i, j int) bool { return groups[i].G > groups[j].G })
+	seenCore := map[string]bool{}
+	var primaryOpts []amClusterOpt
+	for _, grp := range groups {
+		if len(v.Core) >= 3 {
+			break
+		}
+		if grp.G < 20 || !finite(grp.G, grp.WR, grp.Pick) {
+			continue
+		}
+		var baseIDs []string
+		baseSet := map[string]bool{}
+		for _, ref := range grp.Core {
+			if s, it := finalID(ref.ID); it != nil && !it.Boots && !baseSet[s] && len(baseIDs) < 3 {
+				baseSet[s] = true
+				baseIDs = append(baseIDs, s)
+			}
+		}
+		if len(baseIDs) < 2 {
+			continue
+		}
+		// 组内候选按场次降序(过滤 lane:"winrate" 低场次高胜率噪声挤占第一套核心)
+		opts := append([]amClusterOpt(nil), grp.Options...)
+		sort.SliceStable(opts, func(i, j int) bool { return opts[i].G > opts[j].G })
+		var validOpts []amClusterOpt
+		optSeen := map[string]bool{}
+		for _, o := range opts {
+			if o.G < 20 || !finite(o.G, o.WR, o.Pick) {
+				continue
+			}
+			s, it := finalID(o.ID)
+			if it == nil || it.Boots || baseSet[s] || optSeen[s] {
+				continue
+			}
+			optSeen[s] = true
+			o.ID, _ = strconv.Atoi(s)
+			validOpts = append(validOpts, o)
+		}
+		ids := append([]string(nil), baseIDs...)
+		rowG, rowPR, rowWR := int(math.Round(grp.G)), r4(grp.Pick), r4(grp.WR)
+		if len(ids) < 3 && len(validOpts) > 0 {
+			ids = append(ids, strconv.Itoa(validOpts[0].ID))
+			rowG, rowPR, rowWR = int(math.Round(validOpts[0].G)), r4(validOpts[0].Pick), r4(validOpts[0].WR)
+		}
+		k := strings.Join(ids, ",")
+		if seenCore[k] {
+			continue
+		}
+		seenCore[k] = true
+		v.Core = append(v.Core, statRow{IDs: ids, Games: rowG, PR: rowPR, WR: rowWR})
+		if len(v.Core) == 1 {
+			primaryOpts = validOpts
+			startIdx := 0
+			if len(baseIDs) < 3 && len(validOpts) > 0 {
+				startIdx = 1 // 第 0 项已进 Core[0] 第三件, 其余作备选/第四件
+			}
+			for _, o := range validOpts[startIdx:] {
+				if len(v.Next) >= 4 {
+					break
+				}
+				v.Next = append(v.Next, statRow{IDs: []string{strconv.Itoa(o.ID)}, Games: int(math.Round(o.G)), PR: r4(o.Pick), WR: r4(o.WR)})
+			}
+		}
+	}
+	// 无 cluster 时退回双件组合 items.top
+	if len(v.Core) == 0 {
+		pairs := append([]amBuildRow(nil), b.Pairs...)
+		sort.SliceStable(pairs, func(i, j int) bool { return pairs[i].G > pairs[j].G })
+		for _, p := range pairs {
+			if len(v.Core) >= 3 {
+				break
+			}
+			if p.G < 20 || !finite(p.G, p.WR, p.Pick) {
+				continue
+			}
+			var ids []string
+			seen := map[string]bool{}
+			for _, ref := range p.Items {
+				if s, it := finalID(ref.ID); it != nil && !it.Boots && !seen[s] && len(ids) < 3 {
+					seen[s] = true
+					ids = append(ids, s)
+				}
+			}
+			if len(ids) < 2 {
+				continue
+			}
+			k := strings.Join(ids, ",")
+			if seenCore[k] {
+				continue
+			}
+			seenCore[k] = true
+			v.Core = append(v.Core, statRow{IDs: ids, Games: int(math.Round(p.G)), PR: r4(p.Pick), WR: r4(p.WR)})
+		}
+	}
+	if len(v.Core) == 0 || v.Core[0].Games < 20 {
+		return nil, fmt.Errorf("arammeta 没有可用的核心组合")
+	}
+	v.WR = v.Core[0].WR
+
+	core := map[string]bool{}
+	coreAP, coreAD := false, false
+	for _, id := range v.Core[0].IDs {
+		core[id] = true
+		for _, tg := range db.Items[id].Tags {
+			coreAP = coreAP || tg == "ap"
+			coreAD = coreAD || tg == "ad"
+		}
+	}
+	clash := func(it *outItem) bool {
+		ap, ad := false, false
+		for _, tg := range it.Tags {
+			ap = ap || tg == "ap"
+			ad = ad || tg == "ad"
+		}
+		return (ap && !ad && coreAD && !coreAP) || (ad && !ap && coreAP && !coreAD)
+	}
+
+	// 2) 情境装: singleItems 按场次降序, 辅以主 cluster 其余选项补齐
+	seenSitu := map[string]bool{}
+	singles := append([]amBuildRow(nil), b.SingleItems...)
+	sort.SliceStable(singles, func(i, j int) bool { return singles[i].G > singles[j].G })
+	for _, r := range singles {
+		if len(v.Situ) >= 18 {
+			break
+		}
+		if r.G < 20 || len(r.Items) != 1 || !finite(r.G, r.WR, r.Pick) {
+			continue
+		}
+		s, it := finalID(r.Items[0].ID)
+		if it == nil || it.Boots || core[s] || seenSitu[s] || clash(it) {
+			continue
+		}
+		seenSitu[s] = true
+		v.Situ = append(v.Situ, statRow{IDs: []string{s}, Games: int(math.Round(r.G)), PR: r4(r.Pick), WR: r4(r.WR)})
+	}
+	for _, o := range primaryOpts {
+		if len(v.Situ) >= 18 {
+			break
+		}
+		s, it := finalID(o.ID)
+		if it == nil || it.Boots || core[s] || seenSitu[s] || clash(it) {
+			continue
+		}
+		seenSitu[s] = true
+		v.Situ = append(v.Situ, statRow{IDs: []string{s}, Games: int(math.Round(o.G)), PR: r4(o.Pick), WR: r4(o.WR)})
+	}
+
+	// 3) 鞋子
+	seenBoot := map[string]bool{}
+	boots := append([]amBuildRow(nil), b.Boots...)
+	sort.SliceStable(boots, func(i, j int) bool { return boots[i].G > boots[j].G })
+	for _, r := range boots {
+		if len(v.Boots) >= 4 {
+			break
+		}
+		if r.G < 5 || len(r.Items) != 1 || !finite(r.G, r.WR, r.Pick) {
+			continue
+		}
+		s, it := finalID(r.Items[0].ID)
+		if it == nil || !it.Boots || seenBoot[s] {
+			continue
+		}
+		seenBoot[s] = true
+		v.Boots = append(v.Boots, statRow{IDs: []string{s}, Games: int(math.Round(r.G)), PR: r4(r.Pick), WR: r4(r.WR)})
+	}
+
+	// 4) 召唤师技能(取不到再借 450)
+	v.SpellSrc = "mayhem"
+	seenSpell := map[string]bool{}
+	spells := append([]amBuildRow(nil), b.Spells...)
+	sort.SliceStable(spells, func(i, j int) bool { return spells[i].G > spells[j].G })
+	for _, r := range spells {
+		if len(v.Spells) >= 3 {
+			break
+		}
+		if r.G < 5 || len(r.Items) != 2 || !finite(r.G, r.WR, r.Pick) {
+			continue
+		}
+		a, bID := strconv.Itoa(r.Items[0].ID), strconv.Itoa(r.Items[1].ID)
+		if db.Spells[a] == nil || db.Spells[bID] == nil {
+			continue
+		}
+		k := a + "," + bID
+		if seenSpell[k] {
+			continue
+		}
+		seenSpell[k] = true
+		v.Spells = append(v.Spells, statRow{IDs: []string{a, bID}, Games: int(math.Round(r.G)), PR: r4(r.Pick), WR: r4(r.WR)})
+	}
+	if len(v.Spells) == 0 && len(c.Variants) > 0 {
+		v.Spells, v.SpellSrc = c.Variants[0].Spells, "450"
+	}
+
+	// 5) 出门装借 450 主流派(同嚎哭深渊地图)
+	if len(c.Variants) > 0 {
+		v.Start = c.Variants[0].Start
+	}
+	return v, nil
+}
+
+// buildArammetaMayhemVariant 从本轮已抓取的 arammeta 数据生成海克斯实战流派, 技能加点优先 OP.GG, 缺失借 450
+func (g *generator) buildArammetaMayhemVariant(db *outDB, c *outChamp, id, key string) (*outVariant, string, error) {
+	b := g.am.builds[id]
+	if b == nil {
+		return nil, "", fmt.Errorf("arammeta 未抓取该英雄出装")
+	}
+	v, err := arammetaMayhemVariant(db, c, b, g.am.patch)
+	if err != nil {
+		return nil, g.am.patch, err
+	}
+	v.SkillSrc = "mayhem"
+	if sk, err := g.opggSkills(key); err == nil {
+		v.Skills = sk
+	} else if len(c.Variants) > 0 {
+		v.Skills, v.SkillSrc = c.Variants[0].Skills, "450"
+	}
+	return v, g.am.patch, nil
 }
 
 // arammetaBudget 这个来源请求时间的预算(只算它自己的请求; 服务器上正常 5~6 分钟; 10-18 按总时长算时被 aramgg 官方接口的节流拖到 20 分钟只取了 129 个英雄)

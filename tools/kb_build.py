@@ -9,7 +9,7 @@
 用法: python tools/kb_build.py
 新版本出了新海克斯/新英雄: 补充 *_src.json → 让 Codex 按同一词表标注新增条目并合进 *_ann.json → 重跑本脚本。
 """
-import json, os, sys
+import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KB = os.path.join(ROOT, 'kb')
@@ -25,10 +25,80 @@ HAS = set(('self_shield ally_shield self_heal ally_heal dash blink hard_cc soft_
            'poke burst sustained_dmg engage peel frontline stacking summon transform').split())
 ROLES = set('tank fighter mage marksman assassin enchanter catcher'.split())
 
+_ICON_RE = re.compile(r'%i:[A-Za-z]+%')
+_TAG_RE = re.compile(r'<[^>]+>')
+_WS_RE = re.compile(r'\s+')
+
+
+def _norm_desc(s):
+    s = (s or '').replace('<br>', ' ')
+    s = _ICON_RE.sub('', s)
+    s = _TAG_RE.sub(' ', s)
+    return _WS_RE.sub('', s).strip()
+
 
 def load(name):
     with open(os.path.join(KB, name), encoding='utf-8') as f:
         return json.load(f)
+
+
+def check_reco_db(augs, champs, aug_src, errs):
+    """对照 reco_db.json 校验 Catalog 覆盖、失效 item: 引用与描述漂移告警"""
+    db_path = os.path.join(ROOT, 'reco_db.json')
+    if not os.path.exists(db_path):
+        return []
+    with open(db_path, encoding='utf-8') as f:
+        db = json.load(f)
+    warns = []
+    db_augs = db.get('augments') or {}
+    db_champs = db.get('champions') or {}
+    catalog = db.get('catalog') or []
+    cur_minor = '.'.join((db.get('ddragon') or '').split('.')[:2])
+
+    # 1) 权威 Catalog 覆盖校验(缺失直接阻断)
+    for aid in catalog:
+        if aid not in augs:
+            nm = (db_augs.get(aid) or {}).get('name', '?')
+            errs.append(f'reco_db Catalog 海克斯 {aid} {nm} 在 kb 中缺失')
+    for cid, ch in db_champs.items():
+        if cid not in champs:
+            errs.append(f'reco_db 英雄 {cid} {ch.get("name", "?")} 在 kb 中缺失')
+
+    # 2) item: 前提必须是 reco_db.json 中的可购成装(排除小件、已删旧装与不可买任务奖励)
+    buyable_finals = set()
+    for iid, it in (db.get('items') or {}).items():
+        if not isinstance(it, dict) or not it.get('final'):
+            continue
+        if not it.get('from') and len(iid) >= 6 and (iid.startswith('22') or iid.startswith('99')):
+            continue
+        buyable_finals.add(it.get('name', ''))
+    if buyable_finals:
+        for aid, a in augs.items():
+            for n in a['needs']:
+                if n.startswith('item:') and n[5:] not in buyable_finals:
+                    errs.append(f'海克斯 {aid} {aug_src[aid]["name"]} 前提装备不是可购成装: {n}')
+
+    # 3) 描述漂移告警(不阻断, 提示人工核查是否发生机制重做)
+    drift = []
+    for aid in catalog:
+        da = db_augs.get(aid)
+        src = aug_src.get(aid)
+        if not da or not src:
+            continue
+        if da.get('changed') == cur_minor and cur_minor:
+            drift.append(f'{aid} {da.get("name", "")}(changed={cur_minor})')
+        elif da.get('desc') and src.get('desc'):
+            n_db = _norm_desc(da['desc'])
+            n_src = _norm_desc(src['desc'])
+            # reco_db.json 的 desc 截断到 140 字符
+            if n_db.endswith('…'):
+                if not n_src.startswith(n_db[:-1]):
+                    drift.append(f'{aid} {da.get("name", "")}(desc漂移)')
+            elif n_db != n_src:
+                drift.append(f'{aid} {da.get("name", "")}(desc漂移)')
+    if drift:
+        warns.append(f'[warn] 描述相对 reco_db.json 有变化({len(drift)} 张): ' + ', '.join(drift[:12]) + (' …' if len(drift) > 12 else ''))
+    return warns
 
 
 def main():
@@ -100,11 +170,15 @@ def main():
             errs.append(f'英雄 {src["name"]} attacks/abilities 越界')
         champs[cid] = out
 
+    warns = check_reco_db(augs, champs, aug_src, errs)
+
     if errs:
         print('\n'.join(errs))
         sys.exit(1)
+    for w in warns:
+        print(w)
     kb = {'version': ov.get('version', '1'), 'patch': ov.get('patch', ''), 'augments': augs, 'champions': champs}
-    with open(os.path.join(ROOT, 'kb.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'kb.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(kb, f, ensure_ascii=False, separators=(',', ':'))
     print(f'kb.json: {len(augs)} 海克斯 / {len(champs)} 英雄')
 

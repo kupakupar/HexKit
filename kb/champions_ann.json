@@ -3405,16 +3405,23 @@
 "attacks": 0,
 "abilities": 2,
 "has": [
+"self_shield",
+"ally_shield",
+"hard_cc",
 "soft_cc",
 "aoe",
+"pct_hp_dmg",
+"execute",
+"poke",
 "burst",
-"sustained_dmg"
+"sustained_dmg",
+"peel"
 ],
 "roles": [
 "mage"
 ],
-"note": "技能组合触发落款，大招扩散减速爆炸",
-"confidence": "low"
+"note": "十技能组合触发落款，兼具群体护盾、硬控消耗、斩杀与大招减速爆炸",
+"confidence": "high"
 },
 "950": {
 "id": "950",
