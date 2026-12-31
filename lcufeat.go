@@ -50,10 +50,31 @@ type lcuAutoFlags struct {
 	BuildStyle string `json:"buildStyle"`
 	// 对局结束自动回房间并开始下一局(单排、海克斯大乱斗; autorequeue.go)
 	AutoRequeue bool `json:"autoRequeue"`
+	// 对局结束自动回房间并开始下一局(单排、普通极地大乱斗 450; autorequeue.go)
+	AutoRequeueARAM bool `json:"autoRequeueARAM"`
 	// 强制无边框: 游戏设为窗口模式, HexKit 去边框铺满; PrevWindowMode 记录开启前的显示模式, 关闭时恢复
 	ForceBorderless bool `json:"forceBorderless"`
 	PrevWindowMode  int  `json:"prevWindowMode"`
 	HavePrevMode    bool `json:"havePrevMode"`
+	// 界面与合规显示偏好(全部默认零值 = 保持原默认体验)
+	HideWinRate    bool `json:"hideWinRate"`    // 合规仅显示档位(隐藏胜率), 默认关
+	OverlayAlpha   int  `json:"overlayAlpha"`   // 0 标准 / 1 淡 / 2 深
+	OverlayScale   int  `json:"overlayScale"`   // 0=100% / 1=90% / 2=110%
+	HideThinkPanel bool `json:"hideThinkPanel"` // 隐藏三选一右侧「三张对比」面板, 默认关
+}
+
+func normalizeAutoFlags(f *lcuAutoFlags) {
+	if f.OverlayAlpha < 0 || f.OverlayAlpha > 2 {
+		f.OverlayAlpha = 0
+	}
+	if f.OverlayScale < 0 || f.OverlayScale > 2 {
+		f.OverlayScale = 0
+	}
+	switch f.BuildStyle {
+	case "", "aggr", "bal", "safe":
+	default:
+		f.BuildStyle = ""
+	}
 }
 
 var lcuAuto = struct {
@@ -70,6 +91,7 @@ func lcuAutoLoad() {
 	}
 	lcuAuto.Lock()
 	_ = json.Unmarshal(b, &lcuAuto.lcuAutoFlags)
+	normalizeAutoFlags(&lcuAuto.lcuAutoFlags)
 	lcuAuto.Unlock()
 }
 
@@ -83,6 +105,7 @@ func lcuAutoGet() lcuAutoFlags {
 func lcuAutoUpdate(fn func(*lcuAutoFlags)) lcuAutoFlags {
 	lcuAuto.Lock()
 	fn(&lcuAuto.lcuAutoFlags)
+	normalizeAutoFlags(&lcuAuto.lcuAutoFlags)
 	cp := lcuAuto.lcuAutoFlags
 	lcuAuto.Unlock()
 	lcuAutoSave()
@@ -665,12 +688,40 @@ func featAuto(w http.ResponseWriter, r *http.Request) {
 					*p = v == "1" || v == "true" || v == "on"
 				}
 			}
+			setInt := func(key string, p *int, lo, hi int) {
+				if v := q.Get(key); v != "" {
+					if n, err := strconv.Atoi(v); err == nil && n >= lo && n <= hi {
+						*p = n
+					}
+				}
+			}
 			set("accept", &a.Accept)
 			set("reroll", &a.Reroll)
 			set("autoOpen", &a.AutoOpen)
 			set("noOverlay", &a.NoOverlay)
+			set("noItems", &a.NoItems)
+			set("noRelic", &a.NoRelic)
+			set("noAutoUpdate", &a.NoAutoUpdate)
+			set("noAppUpdate", &a.NoAppUpdate)
+			set("autoRequeue", &a.AutoRequeue)
+			set("autoRequeueARAM", &a.AutoRequeueARAM)
+			set("forceBorderless", &a.ForceBorderless)
+			set("hideWinRate", &a.HideWinRate)
+			set("hideThinkPanel", &a.HideThinkPanel)
+			setInt("overlayAlpha", &a.OverlayAlpha, 0, 2)
+			setInt("overlayScale", &a.OverlayScale, 0, 2)
+			if q.Has("buildStyle") {
+				a.BuildStyle = q.Get("buildStyle")
+			}
 		})
-		featJSON(w, 200, map[string]any{"ok": true, "accept": f.Accept, "reroll": f.Reroll, "autoOpen": f.AutoOpen, "noOverlay": f.NoOverlay})
+		featJSON(w, 200, map[string]any{
+			"ok": true, "accept": f.Accept, "reroll": f.Reroll, "autoOpen": f.AutoOpen,
+			"noOverlay": f.NoOverlay, "noItems": f.NoItems, "noRelic": f.NoRelic,
+			"autoRequeue": f.AutoRequeue, "autoRequeueARAM": f.AutoRequeueARAM,
+			"hideWinRate": f.HideWinRate, "overlayAlpha": f.OverlayAlpha,
+			"overlayScale": f.OverlayScale, "hideThinkPanel": f.HideThinkPanel,
+			"buildStyle": f.BuildStyle,
+		})
 	default:
 		featJSON(w, 405, map[string]any{"error": "GET/POST only"})
 	}
@@ -679,7 +730,7 @@ func featAuto(w http.ResponseWriter, r *http.Request) {
 // ---------- 自动接受对局 ----------
 
 func onReadyCheck(_ string, data json.RawMessage) {
-	if lcuAutoGet().AutoRequeue {
+	if f := lcuAutoGet(); f.AutoRequeue || f.AutoRequeueARAM {
 		go requeueNoteLobby() // 自动续局要知道这局是不是单排(autorequeue.go)
 	}
 	if !lcuAutoGet().Accept {
@@ -790,12 +841,17 @@ var lastAutoOpenMu sync.Mutex
 
 func onGameflowEvent(_ string, data json.RawMessage) {
 	var phase string
-	if json.Unmarshal(data, &phase) != nil || phase != "EndOfGame" {
+	if json.Unmarshal(data, &phase) != nil {
 		return
 	}
-	go decisionResult() // 本机三选一记录补输赢
-	styleMarkDirty()    // 出装风格: 把这局战绩算进去
-	go autoRequeue()    // 托盘开了才动
+	if isEndGamePhase(phase) {
+		go triggerDecisionResult() // 本机三选一记录补输赢(与轮询共用单飞防重入)
+	}
+	if phase != "EndOfGame" {
+		return
+	}
+	styleMarkDirty() // 出装风格: 把这局战绩算进去
+	go autoRequeue() // 托盘开了才动
 	if !lcuAutoGet().AutoOpen {
 		return
 	}

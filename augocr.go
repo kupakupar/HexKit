@@ -364,7 +364,8 @@ func scanBands(img *image.RGBA) (res scanResult, fresh [3]bool) {
 			}
 			ch := augChoiceOf(bestID, me)
 			ch.By, ch.Slot, ch.Score = "ocr", k, round3(bestSim)
-			ch.Sticker = detectSticker(img, k, bestID) // 心之钢贴纸(只在心之钢局/乐队未知时读)
+			ch.Sticker = detectSticker(img, k, bestID)   // 心之钢贴纸(只在心之钢局/乐队未知时读)
+			ch.Badges = detectCardBadges(img, k, bestID) // 卡底官方信号(潜力组合/额外强化/近期上新), 只读事实不改估值
 			ch.PX, ch.PY = int((bestSeg.x0+bestSeg.x1)/2), int((bestSeg.y0+bestSeg.y1)/2)
 			ch.PW, ch.PH = int(bestSeg.x1-bestSeg.x0), int(bestSeg.y1-bestSeg.y0)
 			ch.CardL, ch.CardR = int(cx-cardHalfW*H)-b.Min.X, int(cx+cardHalfW*H)-b.Min.X
@@ -425,6 +426,116 @@ func specialCard(segs []ocrSeg) int {
 		}
 	}
 	return 0
+}
+
+// ---------- 卡底官方信号识别(潜力组合 / 额外强化 / 近期上新) ----------
+// 仅作为只读事实信号透出并写入 decisions.jsonl 积累校准数据, 校准前绝不改动推荐估值 V。
+
+var cardBadgeKeywords = []string{"潜力组合", "额外强化", "近期上新"}
+
+type cardBadgeKey struct {
+	slot int
+	id   string
+}
+
+var cardBadgeSeen struct {
+	sync.Mutex
+	game  int64
+	epoch int
+	found map[cardBadgeKey][]string
+	tries map[cardBadgeKey]int
+	seen  map[cardBadgeKey]time.Time
+}
+
+func badgeScreenGone() {
+	cardBadgeSeen.Lock()
+	had := cardBadgeSeen.found != nil
+	cardBadgeSeen.Unlock()
+	if had {
+		badgeOfferClosed()
+	}
+}
+
+func badgeOfferClosed() {
+	cardBadgeSeen.Lock()
+	cardBadgeSeen.epoch++
+	cardBadgeSeen.found, cardBadgeSeen.tries, cardBadgeSeen.seen = nil, nil, nil
+	cardBadgeSeen.Unlock()
+}
+
+// matchCardBadges 从卡底 OCR 文本提取官方信号关键词(保持稳定顺序, 去重)。
+func matchCardBadges(text string) []string {
+	norm := normName(text)
+	if norm == "" {
+		return nil
+	}
+	var out []string
+	for _, kw := range cardBadgeKeywords {
+		if strings.Contains(norm, kw) {
+			out = append(out, kw)
+		}
+	}
+	return out
+}
+
+// detectCardBadges 轻量化读取第 k 卡位卡底(0.60H~0.665H)的官方徽章信号, 每屏每卡最多试 2 次并缓存。
+func detectCardBadges(img *image.RGBA, k int, id string) []string {
+	if img == nil || k < 0 || k > 2 || id == "" {
+		return nil
+	}
+	game := session.GameID()
+	bk := cardBadgeKey{k, id}
+	cardBadgeSeen.Lock()
+	if cardBadgeSeen.game != game || cardBadgeSeen.found == nil {
+		cardBadgeSeen.game = game
+		cardBadgeSeen.found = map[cardBadgeKey][]string{}
+		cardBadgeSeen.tries = map[cardBadgeKey]int{}
+		cardBadgeSeen.seen = map[cardBadgeKey]time.Time{}
+	}
+	if at, ok := cardBadgeSeen.seen[bk]; ok && time.Since(at) > 15*time.Second {
+		delete(cardBadgeSeen.found, bk)
+		delete(cardBadgeSeen.tries, bk)
+	}
+	cardBadgeSeen.seen[bk] = time.Now()
+	if got, ok := cardBadgeSeen.found[bk]; ok || cardBadgeSeen.tries[bk] >= 2 {
+		cp := append([]string(nil), got...)
+		cardBadgeSeen.Unlock()
+		return cp
+	}
+	cardBadgeSeen.tries[bk]++
+	epoch := cardBadgeSeen.epoch
+	cardBadgeSeen.Unlock()
+
+	b := img.Bounds()
+	W, H := float64(b.Dx()), float64(b.Dy())
+	cx := float64(b.Min.X) + W/2 + float64(k-1)*cardDX*H
+	rc := image.Rect(int(cx-0.135*H), b.Min.Y+int(0.60*H), int(cx+0.135*H), b.Min.Y+int(0.665*H)).Intersect(b)
+	if rc.Dx() < 40 || rc.Dy() < 12 || !bandHasText(img, rc) {
+		return nil
+	}
+	words, err := ocrImage(cropScale(img, rc, 1))
+	if err != nil {
+		return nil
+	}
+	var sb strings.Builder
+	for _, w := range words {
+		sb.WriteString(w.T)
+	}
+	badges := matchCardBadges(sb.String())
+
+	cardBadgeSeen.Lock()
+	if cardBadgeSeen.epoch == epoch && cardBadgeSeen.game == game && cardBadgeSeen.found != nil {
+		if len(badges) > 0 {
+			cardBadgeSeen.found[bk] = append([]string(nil), badges...)
+		} else if cardBadgeSeen.tries[bk] >= 2 {
+			cardBadgeSeen.found[bk] = nil
+		}
+	}
+	cardBadgeSeen.Unlock()
+	if len(badges) > 0 {
+		logf("aug: 卡底信号 卡%d %s → %s", k+1, augName(id), strings.Join(badges, "/"))
+	}
+	return badges
 }
 
 // ---------- 实战截图留证(定位国服真实界面用) ----------

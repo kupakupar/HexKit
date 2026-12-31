@@ -278,14 +278,52 @@ func excludeFromCapture(hwnd uintptr) {
 	}
 }
 
-// watchGlobalHotkey 在独占 OS 线程上注册系统级热键并阻塞运行消息循环。
-func watchGlobalHotkey(id int, mod, vk uintptr, onRegistered, onTrigger func()) bool {
-	runtime.LockOSThread()
-	if r, _, _ := procRegHotKey.Call(0, uintptr(id), mod, vk); r == 0 {
-		return false
+// hotkeyBinding 描述一个全局热键绑定（全部复用同一消息循环，零新增 syscall.NewCallback）。
+type hotkeyBinding struct {
+	ID           int
+	Mod          uintptr
+	VK           uintptr
+	OnRegistered func()
+	OnFailed     func()
+	OnTrigger    func()
+}
+
+func dispatchHotkey(handlers map[int]func(), id int) bool {
+	if fn := handlers[id]; fn != nil {
+		fn()
+		return true
 	}
-	if onRegistered != nil {
-		onRegistered()
+	return false
+}
+
+// watchGlobalHotkeys 在独占 OS 线程上注册多个系统级热键并阻塞运行消息循环；返回成功注册的热键数。
+func watchGlobalHotkeys(bindings []hotkeyBinding) int {
+	if len(bindings) == 0 {
+		return 0
+	}
+	runtime.LockOSThread()
+	handlers := make(map[int]func(), len(bindings))
+	registered := 0
+	for _, b := range bindings {
+		if b.ID <= 0 || b.VK == 0 {
+			continue
+		}
+		if r, _, _ := procRegHotKey.Call(0, uintptr(b.ID), b.Mod, b.VK); r == 0 {
+			if b.OnFailed != nil {
+				b.OnFailed()
+			}
+			continue
+		}
+		registered++
+		if b.OnTrigger != nil {
+			handlers[b.ID] = b.OnTrigger
+		}
+		if b.OnRegistered != nil {
+			b.OnRegistered()
+		}
+	}
+	if registered == 0 {
+		return 0
 	}
 	var msg struct {
 		HWnd    uintptr
@@ -299,10 +337,21 @@ func watchGlobalHotkey(id int, mod, vk uintptr, onRegistered, onTrigger func()) 
 	for {
 		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
 		if v := int32(r); v == 0 || v == -1 { // BOOL 是 32 位, -1 = 出错
-			return true
+			return registered
 		}
-		if msg.Message == 0x0312 && onTrigger != nil { // WM_HOTKEY
-			onTrigger()
+		if msg.Message == wmHotkey { // WM_HOTKEY
+			dispatchHotkey(handlers, int(msg.WParam))
 		}
 	}
+}
+
+// watchGlobalHotkey 在独占 OS 线程上注册单个系统级热键并阻塞运行消息循环。
+func watchGlobalHotkey(id int, mod, vk uintptr, onRegistered, onTrigger func()) bool {
+	return watchGlobalHotkeys([]hotkeyBinding{{
+		ID:           id,
+		Mod:          mod,
+		VK:           vk,
+		OnRegistered: onRegistered,
+		OnTrigger:    onTrigger,
+	}}) > 0
 }

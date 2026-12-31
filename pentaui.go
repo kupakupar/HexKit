@@ -41,6 +41,16 @@ func notePentaOffer(img *image.RGBA, keys [3]int, ox, oy int, hwnd uintptr) {
 		textB[k] = cardTextBottom(img, l, t, r, bt)
 	}
 	game := session.GameID()
+	hasKey := false
+	for _, k := range keys {
+		if k > 0 {
+			hasKey = true
+			break
+		}
+	}
+	if hasKey {
+		headlinerInferForGame(game, "Pentakill", "五杀技能卡")
+	}
 	pentaOffer.Lock()
 	defer pentaOffer.Unlock()
 	pentaOffer.at, pentaOffer.keys, pentaOffer.rects, pentaOffer.textB = time.Now(), keys, rects, textB

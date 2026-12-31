@@ -182,6 +182,49 @@ func padImage(src *image.RGBA, p int) *image.RGBA {
 	return out
 }
 
+// tabRelicCellsClear 判断 4 格顶部血包计时是否全部清晰可读(每格均为「在」或读出合法倒计时秒数)。
+func tabRelicCellsClear(cells []relicCell) bool {
+	if len(cells) != 4 {
+		return false
+	}
+	for _, c := range cells {
+		if !c.avail && (c.secs < 0 || c.secs > 160) {
+			return false
+		}
+	}
+	return true
+}
+
+// tabRelicGuessMinimapLeft 仅当屏幕左下标准血包位比右下有明显绿色血包信号时才判定左手小地图, 否则默认右下。
+func tabRelicGuessMinimapLeft(img *image.RGBA, cells []relicCell) bool {
+	if img == nil || len(cells) != 4 {
+		return false
+	}
+	W, H := img.Rect.Dx(), img.Rect.Dy()
+	get := func(x, y int) int {
+		if x < 0 || y < 0 || x >= W || y >= H {
+			return 0
+		}
+		return greenAt(img, img.Rect.Min.X+x, img.Rect.Min.Y+y)
+	}
+	sideScore := func(onLeft bool) float64 {
+		spots := relicFallbackSpots(W, H, onLeft)
+		sum, n := 0.0, 0
+		for i, sp := range spots {
+			if cells[i].avail {
+				sum += relicFeature(get, sp.X, sp.Y, sp.R)
+				n++
+			}
+		}
+		if n == 0 {
+			return 0
+		}
+		return sum / float64(n)
+	}
+	leftS, rightS := sideScore(true), sideScore(false)
+	return leftS >= 15 && leftS > rightS+12
+}
+
 // tabRelicObserve 计分板开着时(tabObserve 认出后)读顶部血包计时, 后台做(OCR 要几十毫秒), 最多 1.2 秒一次
 // (按一次 Tab 两三秒能读到两次, 改已有计时要两次读数一致)
 func tabRelicObserve(img *image.RGBA, game int64) {

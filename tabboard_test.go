@@ -321,3 +321,87 @@ func TestRelicTabOverrideConfirm(t *testing.T) {
 		t.Fatalf("两次一致应采用: %v", r)
 	}
 }
+
+func TestTabOtherFactsConservativeAndIsolated(t *testing.T) {
+	setDB(recoLoadDB())
+	// 找一个单 ID 模板(具 heal 标签)验证唯一图标直认
+	var healID string
+	for id, ka := range kb.Augments {
+		if curDB().Augments[id] == nil {
+			continue
+		}
+		for _, g := range ka.Gives {
+			if g == "heal" {
+				healID = id
+				break
+			}
+		}
+		if healID != "" {
+			break
+		}
+	}
+	if healID == "" {
+		t.Skip("kb 中无带 heal 的活跃海克斯")
+	}
+	single := tabClassifyTemplate(&augTmpl{iconKey: "uniq_heal", ids: []string{healID}})
+	if single.augID != healID || len(single.tags) == 0 {
+		t.Fatalf("唯一图标应直认具体 ID 与标签: %+v", single)
+	}
+
+	// 共用图标: 找另一张同样有 heal 的卡 → 交集保留 heal, 不猜具体 ID
+	var healID2, nonHealID string
+	for id, ka := range kb.Augments {
+		if curDB().Augments[id] == nil || id == healID {
+			continue
+		}
+		hasH := false
+		for _, g := range ka.Gives {
+			if g == "heal" || g == "omnivamp" || g == "lifesteal" {
+				hasH = true
+			}
+		}
+		if hasH && healID2 == "" {
+			healID2 = id
+		} else if !hasH && len(tabAugFactTags(id)) == 0 && nonHealID == "" {
+			nonHealID = id
+		}
+	}
+	if healID2 != "" {
+		sharedSame := tabClassifyTemplate(&augTmpl{iconKey: "shared_heal", ids: []string{healID, healID2}})
+		if sharedSame.augID != "" || len(sharedSame.tags) == 0 {
+			t.Fatalf("同图一致类别应只给类别事实不猜 ID: %+v", sharedSame)
+		}
+	}
+	if nonHealID != "" {
+		sharedMixed := tabClassifyTemplate(&augTmpl{iconKey: "shared_mixed", ids: []string{healID, nonHealID}})
+		if sharedMixed.key != "" || sharedMixed.augID != "" || len(sharedMixed.tags) != 0 {
+			t.Fatalf("同图类别不一致应宁缺毋滥返回空: %+v", sharedMixed)
+		}
+	}
+
+	// 线程安全深拷贝 + 换局隔离 + 保守提示
+	tabState.Lock()
+	tabState.game, tabState.haveMe, tabState.meTeam, tabState.meRow = 9301, true, 0, 0
+	tabState.rowChamps = [2][5]int{}
+	tabState.rowChamps[1][0] = 238
+	tabState.otherConf = [2][5][sbSlots]tabOtherSlot{}
+	tabState.otherConf[1][0][0] = single
+	tabState.otherConf[1][1][0] = tabOtherSlot{key: "shared_heal", tags: []string{"heal"}}
+	tabState.Unlock()
+
+	f := tabOtherAugFacts(9301)
+	if len(f.Players) != 2 || f.EnemyTags["heal"] != 2 || len(f.Hints) == 0 {
+		t.Fatalf("敌方治疗事实汇总异常: %+v", f)
+	}
+	// 修改返回快照不得污染内部状态
+	f.Players[0].AugIDs[0] = "MUTATED"
+	f.EnemyTags["heal"] = 999
+	f2 := tabOtherAugFacts(9301)
+	if f2.Players[0].AugIDs[0] != healID || f2.EnemyTags["heal"] != 2 {
+		t.Fatalf("tabOtherAugFacts 未做到深拷贝: %+v", f2)
+	}
+	// 换局隔离
+	if fOther := tabOtherAugFacts(9302); len(fOther.Players) != 0 {
+		t.Fatalf("不同对局应返回空快照: %+v", fOther)
+	}
+}
