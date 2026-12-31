@@ -247,8 +247,13 @@ func styleFromHistory(games []styleGame) (float64, string) {
 		if same[1] > 0 {
 			per = same[0] / same[1]
 		}
-		mine += float64(g.Deaths)
-		expect += per
+		// 按每 10 分钟归一化, 避免单场 30 分钟长局在汇总里占据 3 倍权重
+		scale := 1.0
+		if g.Minutes > 0 {
+			scale = 10.0 / math.Max(g.Minutes, 5.0)
+		}
+		mine += float64(g.Deaths) * scale
+		expect += per * scale
 	}
 	if expect <= 0 {
 		return 0, "算不出"
@@ -262,6 +267,11 @@ func styleFromHistory(games []styleGame) (float64, string) {
 
 // buildStyle 当前出装风格: rho 和一句说明。live 局内: 本局自己的阵亡 / 全场平均阵亡 / 对局秒数
 func buildStyle(myDeaths int, avgDeaths, gameTime float64) (float64, string) {
+	return buildStyleFor(nil, myDeaths, avgDeaths, gameTime)
+}
+
+// buildStyleFor 结合己方英雄职责调整局内实时阵亡门槛(前排坦克/战士天然阵亡多, 放宽实时拉稳健的门槛)
+func buildStyleFor(champ *dbChamp, myDeaths int, avgDeaths, gameTime float64) (float64, string) {
 	switch lcuAutoGet().BuildStyle {
 	case "aggr":
 		return 0.7, "激进(你选的)"
@@ -275,7 +285,11 @@ func buildStyle(myDeaths int, avgDeaths, gameTime float64) (float64, string) {
 	games := append([]styleGame(nil), styleState.games...)
 	styleState.Unlock()
 	rho, why := styleFromHistory(games)
-	if gameTime >= 360 && myDeaths >= 3 && float64(myDeaths) >= 1.5*avgDeaths {
+	minDeaths, deathMult := 3, 1.5
+	if champ != nil && (champ.Class == "tank" || champ.Class == "fighter") {
+		minDeaths, deathMult = 5, 1.85
+	}
+	if gameTime >= 360 && myDeaths >= minDeaths && avgDeaths > 0 && float64(myDeaths) >= deathMult*avgDeaths {
 		rho -= 0.3
 		why += fmt.Sprintf("; 本局已阵亡 %d 次(全场平均 %.1f)", myDeaths, avgDeaths)
 	}
@@ -294,7 +308,7 @@ func styleName(rho float64) string {
 }
 
 // itemDefShare 装备的防御投入占比(生命/护甲/魔抗/保命机制/韧性 vs 输出属性), 0~1; 没有相关属性返回 0.5(软排序里当中性)。
-// 护盾/法术护盾/金身算同一种「保命机制」, 不重复计
+// 护盾/法术护盾/金身算同一种「保命机制」, 不重复计; 剔除破盾/软辅误标 shield
 func itemDefShare(id string) float64 {
 	it := curDB().Items[id]
 	if it == nil {
@@ -305,11 +319,18 @@ func itemDefShare(id string) float64 {
 		switch t {
 		case "hp", "armor", "mr", "tenacity":
 			def[t] = true
-		case "shield", "spellshield", "stasis":
+		case "spellshield", "stasis":
 			def["protect"] = true
+		case "shield":
+			if itemHasRealShield(id, it) {
+				def["protect"] = true
+			}
 		case "ad", "ap", "crit", "onhit", "aspd", "armpen", "mpen", "pctdmg":
 			off++
 		}
+	}
+	if itemIsSelfProtect(id, it) {
+		def["protect"] = true
 	}
 	if len(def)+off == 0 {
 		return 0.5
@@ -317,33 +338,37 @@ func itemDefShare(id string) float64 {
 	return float64(len(def)) / float64(len(def)+off)
 }
 
-// survivalItem 稳健时能提前的保命/防御装打分(0 = 不算): 必须有保命机制或护甲/魔抗, 防御投入占比 ≥0.5,
-// 带伤害属性时要和自己的伤害类型对得上(物理英雄不提前纯法强的中娅); threat = 对面主要伤害对应的抗性(armor/mr, 空 = 不确定)
+// survivalItem 后排/稳健时能提前的保命/防御装打分(0 = 不算):
+//   - 必须具备真正的自保机制(豁免 itemDefShare < 0.5, 如不朽盾弓 6673)或护甲/魔抗且防御投入 >= 0.5;
+//   - 剔除破盾(巨蛇之牙 6695)/纯肉误标护盾(振奋 3065)/软辅装;
+//   - 必须兼容己方伤害类型, 且对后排优先带伤害属性的自保核心装(高于纯肉装兰顿/贾修/振奋/败魔)
 func survivalItem(id, myDmg, threat string) float64 {
 	it := curDB().Items[id]
-	if it == nil || it.Boots {
+	if it == nil || it.Boots || !itemMatchesDmg(it, myDmg) {
 		return 0
 	}
 	has := map[string]bool{}
 	for _, t := range it.Tags {
 		has[t] = true
 	}
-	protect := has["shield"] || has["spellshield"] || has["stasis"]
-	if !(protect || has["armor"] || has["mr"]) || itemDefShare(id) < 0.5 {
+	protect := itemIsSelfProtect(id, it)
+	if !protect && !((has["armor"] || has["mr"]) && itemDefShare(id) >= 0.5) {
 		return 0
 	}
-	switch {
-	case myDmg == "ad" && has["ap"] && !has["ad"]:
-		return 0
-	case myDmg == "ap" && has["ad"] && !has["ap"]:
+	// 非核心自保装仍需防御投入 >= 0.5
+	if !selfProtectCore[id] && itemDefShare(id) < 0.5 {
 		return 0
 	}
 	v := 1.0
 	if protect {
-		v += 0.5
+		v += 1.0
 	}
 	if threat != "" && has[threat] {
-		v += 1
+		v += 0.8
+	}
+	// 带己方输出属性的自保装(中娅/女妖/饮魔刀/饮血/盾弓/死亡之舞/夜之锋刃)对后排显著优于纯肉装
+	if (myDmg == "ad" && has["ad"]) || (myDmg == "ap" && has["ap"]) {
+		v += 0.7
 	}
 	return v
 }

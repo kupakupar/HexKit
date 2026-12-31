@@ -111,6 +111,20 @@ func TestItemPlanExclusiveRules(t *testing.T) {
 	if id, _, _ := urgentDefense(jinx, []string{"6672", "6673", "3031"}, 0, midLeblanc, map[string]int{}, []string{"3006", "6673", "3156", "3139", "3102"}, map[string]float64{}, nil, true); id == "3156" {
 		t.Errorf("赠鞋时 6673 是第一件待买, 不应再把互斥的 3156 提到第二件")
 	}
+
+	// 8. 黑切联盟(7002) 豁免 3071 黑色切割者离开 lastwhisper 互斥组(但 3033 与 3036 仍保持互斥), 7011 放行 6657
+	if !augAllowsMultiItem([]string{"7002"}, "3071") || !augAllowsMultiItem([]string{"7011"}, "6657") {
+		t.Error("7002/7011 应允许对应同名装备多件")
+	}
+	got7002 := filterExclSeq([]string{"3071", "3036", "3033"}, map[string]int{"3071": 1}, []string{"7002"})
+	has3036, has3033 := false, false
+	for _, id := range got7002 {
+		has3036 = has3036 || id == "3036"
+		has3033 = has3033 || id == "3033"
+	}
+	if !has3036 || has3033 {
+		t.Errorf("选 7002 黑切联盟且已有 3071 时应放行 3036 且仍拦截同组冲突的 3033: %v", got7002)
+	}
 }
 
 // TestItemPlanNoExclusiveConflict 全英雄扫描: 无任务豁免时, 待买清单里同互斥组绝不出现两件以上装备

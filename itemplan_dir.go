@@ -39,8 +39,23 @@ type buildDir struct {
 	style map[string]float64 // 已有成装的属性占比
 }
 
+// tankAnchorItems 明确的坦克路线核心锚点装(区别于荆棘之甲/女妖/兰顿等纯反制防装):
+// 玩家首件直出心之钢/日炎/璀璨回响/凛冬之临/冰脉护手时, 允许在未手选流派下跨流派切到坦克核心
+var tankAnchorItems = map[string]bool{
+	"3084": true, // 心之钢
+	"3068": true, // 日炎圣盾
+	"6664": true, // 璀璨回响
+	"3119": true, // 凛冬之临(含 3121 末日寒冬规范化)
+	"6662": true, // 冰脉护手
+}
+
 // buildDirection 按身上的装备找最贴近的核心三件; def = 原来的流派, userPicked = 玩家在选人面板手动选过流派
 func buildDirection(c *dbChamp, mayhem bool, def *dbVariant, userPicked bool, owned map[string]int, rho float64) buildDir {
+	return buildDirectionOpt(c, mayhem, def, userPicked, false, owned, rho, nil)
+}
+
+// buildDirectionOpt 扩展 lockVariant(用户偏好锁定流派不因跟买漂移) 与 picked(生成改推说明前同步做互斥过滤)
+func buildDirectionOpt(c *dbChamp, mayhem bool, def *dbVariant, userPicked, lockVariant bool, owned map[string]int, rho float64, picked []string) buildDir {
 	db := curDB()
 	d := buildDir{v: def, why: map[string]string{}, style: map[string]float64{}}
 	if def != nil && len(def.Core) > 0 {
@@ -84,17 +99,18 @@ func buildDirection(c *dbChamp, mayhem bool, def *dbVariant, userPicked bool, ow
 			}
 		}
 	}
-	if len(finals) == 0 && len(comps) == 0 {
+	if lockVariant || (len(finals) == 0 && len(comps) == 0) {
 		return d
 	}
-	// 只买了一件不带伤害属性的(荆棘之甲/女妖面纱这类针对装), 不够换到别的流派: 多半是补一件针对装, 不是改走坦克
+	// 只买了一件纯反制防装(荆棘之甲/女妖面纱/兰顿等), 不够换到别的流派;
+	// 带伤害属性的成装或明确的坦装核心锚点(心之钢/日炎/璀璨/凛冬/冰脉)视为明确路线意图
 	dmgTags := map[string]bool{"ad": true, "ap": true, "crit": true, "onhit": true, "aspd": true, "armpen": true, "mpen": true}
 	type cand struct {
 		v      *dbVariant
 		r      statRow
 		score  float64
 		ov, cv int
-		dmgOv  bool // 对上的成装里有带伤害属性的
+		dmgOv  bool // 对上的成装里有伤害装或坦装核心锚点
 	}
 	var best *cand
 	for _, v := range c.variantsFor(mayhem) {
@@ -110,6 +126,9 @@ func buildDirection(c *dbChamp, mayhem bool, def *dbVariant, userPicked bool, ow
 			for _, id := range r.IDs {
 				if finals[id] {
 					x.ov++
+					if tankAnchorItems[id] {
+						x.dmgOv = true
+					}
 					for _, t := range db.Items[id].Tags {
 						x.dmgOv = x.dmgOv || dmgTags[t]
 					}
@@ -189,8 +208,10 @@ func buildDirection(c *dbChamp, mayhem bool, def *dbVariant, userPicked bool, ow
 	if strings.Join(best.r.IDs, ",") != baseCore {
 		d.boots, d.alt = bootsWith(c, mayhem, best.r.IDs)
 		d.minor = true
+		// 改推说明前同步过滤商店互斥装, 避免说明里出现后续会被 filterExclSeq 删掉的装备
+		validCore := filterExclSeq(best.r.IDs, owned, picked)
 		var rest []string // 这套里还没出的(鞋另算: 身上有鞋/海克斯送鞋时待买里不会有, 说明里也不提)
-		for _, id := range best.r.IDs {
+		for _, id := range validCore {
 			if it := db.Items[id]; !finals[id] && it != nil && !it.Boots {
 				rest = append(rest, itemName(id))
 			}

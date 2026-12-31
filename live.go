@@ -437,19 +437,32 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 	}
 	var ts []threat
 	var sw, ap, ad float64
-	mr, armorN, heal := 0, 0, 0
+	var mr, armorN, heal float64
 	for _, p := range enemies {
 		k := kitOf(p)
-		// 3. 对面已经出的防御/回复装(同一件只算一次)
+		// 3. 对面已经出的防御/回复装(同一件只算一次; 成装计 1, >=800 金的中件折算 0.35, 鞋和廉价小件不触发穿透强插)
 		for id := range k.uniq {
-			for _, t := range db.Items[id].Tags {
+			meta := db.Items[id]
+			if meta == nil || meta.Boots {
+				continue
+			}
+			iw := 0.0
+			switch {
+			case meta.Final:
+				iw = 1.0
+			case meta.Gold >= 800:
+				iw = 0.35
+			default:
+				continue
+			}
+			for _, t := range meta.Tags {
 				switch t {
 				case "mr":
-					mr++
+					mr += iw
 				case "armor":
-					armorN++
+					armorN += iw
 				case "healshield", "vamp":
-					heal++
+					heal += iw
 				}
 			}
 		}
@@ -470,14 +483,15 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 		ap += w * fap
 		ad += w * fad
 	}
-	if mr >= 3 {
-		add("对面已经出了 "+strconv.Itoa(mr)+" 件带魔抗的装备 → 法穿提前", map[string]float64{"mpen": 2.0})
+	th.EnemyMR, th.EnemyArmor, th.EnemyHeal = int(math.Floor(mr+1e-9)), int(math.Floor(armorN+1e-9)), int(math.Floor(heal+1e-9))
+	if mr >= 3 && (me == nil || me.Dmg != "ad") {
+		add("对面已经出了 "+strconv.Itoa(int(math.Floor(mr+1e-9)))+" 件魔抗装 → 法穿提前", map[string]float64{"mpen": 2.0})
 	}
-	if armorN >= 3 {
-		add("对面已经出了 "+strconv.Itoa(armorN)+" 件带护甲的装备 → 穿甲提前", map[string]float64{"armpen": 2.0})
+	if armorN >= 3 && (me == nil || me.Dmg != "ap") {
+		add("对面已经出了 "+strconv.Itoa(int(math.Floor(armorN+1e-9)))+" 件护甲装 → 穿甲提前", map[string]float64{"armpen": 2.0})
 	}
 	if heal >= 3 {
-		add("对面吸血/治疗装成型("+strconv.Itoa(heal)+" 件) → 重伤提前", map[string]float64{"grievous": 1.5})
+		add("对面吸血/治疗装成型("+strconv.Itoa(int(math.Floor(heal+1e-9)))+" 件) → 重伤提前", map[string]float64{"grievous": 1.5})
 	}
 	dmgDone := false
 	if len(ts) >= 2 && sw > 0 {
@@ -505,6 +519,7 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 					rest += t.w
 				}
 			}
+			th.ChampID = top.c.ID
 			th.Name, th.Class, th.Magic = top.c.Title, top.c.Class, top.magic
 			th.Ratio = top.w / math.Max(rest/float64(len(ts)-1), 1)
 			th.Kills, th.Deaths = top.p.Scores.Kills, top.p.Scores.Deaths
@@ -529,8 +544,8 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 			}
 			name := top.c.Title
 			switch {
-			case !front && (top.c.Class == "assassin" || top.c.Class == "mage"):
-				// 后排对会切人的: 保命装是互相替代的几种, 合计封顶(不叠抗性, 不单独触发强插)
+			case !front && (top.c.Class == "assassin" || top.c.Class == "mage" || isDiverChamp(top.c) || (top.c.Class == "marksman" && top.magic)):
+				// 后排对会切人的/爆发威胁: 保命装是互相替代的几种, 合计封顶(不叠抗性, 不单独触发强插)
 				if me != nil && me.Dmg == "ap" {
 					w := map[string]float64{"stasis": 1.0, "shield": 0.4}
 					if top.magic {
@@ -553,12 +568,12 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 	// 4. 队友已经有重伤(只略降)
 	healers := 0
 	for _, t := range ts {
-		if t.c.Feat.Heal >= healCut {
+		if isHealerChamp(t.c) {
 			healers++
 		}
 	}
 	th.Healers = healers
-	if healers > 0 {
+	if healers > 0 || heal >= 3 {
 		for _, p := range allies {
 			if kitOf(p).tags["grievous"] {
 				th.AllyGrievous = true
@@ -591,6 +606,7 @@ func analyzeLive(me *dbChamp, allies, enemies []*livePlayer, hp, armor, mres flo
 // liveThreat 局内威胁的结构化结果(出装决定「针对装要不要提前」用)
 type liveThreat struct {
 	AP, AD        float64 // 按发育和出装加权的对面伤害占比
+	ChampID       int     // 最肥敌人的英雄 ID(用于突进战士判定)
 	Name, Class   string  // 最肥且够格的敌人
 	Magic         bool    // 他打的是法术伤害(看出装)
 	Ratio         float64 // 他的威胁权重 ÷ 其余敌人平均
@@ -598,4 +614,7 @@ type liveThreat struct {
 	KDA           string
 	Healers       int  // 对面强回复英雄数
 	AllyGrievous  bool // 队友已经有重伤
+	EnemyMR       int  // 对面魔抗成装折算件数
+	EnemyArmor    int  // 对面护甲成装折算件数
+	EnemyHeal     int  // 对面吸血/治疗成装折算件数
 }

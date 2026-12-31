@@ -28,21 +28,23 @@ type planRow struct {
 }
 
 type itemPlan struct {
-	Champ     *dbChamp
-	Src       string // 出装数据来源(标题下的小字)
-	Rows      []planRow
-	Gold      int
-	Live      bool // 有局内装备数据(认出了自己且数据新鲜)
-	Mayhem    bool
-	Picked    []string
-	Note      string
-	Adjust    []string // 按已选海克斯做的调整(出装窗口里列出来)
-	Dir       string   // 按身上的装备换了核心时的说明(itemplan_dir.go)
-	Style     string   // 出装风格和依据(style.go)
-	StyleNote string   // 风格带来的调整(稳健时提前的防御装)
-	Band      string   // 本局乐队(headliner.go): 名字 + 一句话规则
-	BandTip   string   // 乐队带来的具体建议(bandadvice.go): 五杀乐队强化哪个技能、心之钢贴纸怎么选…
-	Warn      string   // 推荐库落后游戏版本(dbfresh.go)
+	Champ       *dbChamp
+	Src         string // 出装数据来源(标题下的小字)
+	Rows        []planRow
+	Gold        int
+	Live        bool // 有局内装备数据(认出了自己且数据新鲜)
+	Mayhem      bool
+	Picked      []string
+	Note        string
+	Adjust      []string // 按已选海克斯做的调整(出装窗口里列出来)
+	Dir         string   // 按身上的装备换了核心时的说明(itemplan_dir.go)
+	Style       string   // 出装风格和依据(style.go)
+	StyleNote   string   // 风格带来的调整(稳健时提前的防御装)
+	Band        string   // 本局乐队(headliner.go): 名字 + 一句话规则
+	BandTip     string   // 乐队带来的具体建议(bandadvice.go): 五杀乐队强化哪个技能、心之钢贴纸怎么选…
+	Warn        string   // 推荐库落后游戏版本(dbfresh.go)
+	GrievousNow string   // 800 金便宜重伤小件先挂提醒(LOGIC.md 第 5 节, 不挤占核心三件)
+	ThreatNote  string   // 1 行局势摘要(敌方伤害占比 / 最肥威胁 / 队友重伤, 供左侧覆层显示)
 	// 开局还没买任何东西: 出门装(海克斯实战统计第一名组合)
 	Start     [][2]string
 	StartCost int
@@ -138,6 +140,21 @@ func computeItemPlan() *itemPlan {
 	if champ == nil {
 		return nil
 	}
+	prefs := getChampPrefs(champ.ID)
+	banned := make(map[string]bool, len(prefs.BanItems))
+	for _, id := range prefs.BanItems {
+		banned[id] = true
+	}
+	lockVariant := false
+	if prefs.LockVariant != "" {
+		for _, candV := range champ.variantsFor(mayhem) {
+			if candV.ID == prefs.LockVariant {
+				vid = prefs.LockVariant
+				lockVariant = true
+				break
+			}
+		}
+	}
 	v := champ.pickVariant(vid, mayhem)
 	if v == nil {
 		return nil
@@ -145,13 +162,13 @@ func computeItemPlan() *itemPlan {
 	if !seenMe {
 		raw = nil // 没认出自己: 装备列表不可信, 只显示推荐顺序
 	}
-	// 已选里有物理转魔法/魔法转物理: 先决定流派(方向相反且玩家没手动选过时换)
+	// 已选里有物理转魔法/魔法转物理: 先决定流派(方向相反且玩家没手动选过/锁定流派时换)
 	var conv augAdjust
 	if mayhem {
 		conv.convert, conv.convBy = augConvertOf(picked)
-		v = conv.applyConvert(champ, v, vid != "", mayhem)
+		v = conv.applyConvert(champ, v, vid != "" || lockVariant, mayhem)
 	}
-	plan := &itemPlan{Champ: champ, Gold: int(gold), Live: live, Mayhem: mayhem, Picked: picked}
+	plan := &itemPlan{Champ: champ, Gold: int(gold), Live: live, Mayhem: mayhem, Picked: picked, ThreatNote: formatThreatNote(threat)}
 	if len(raw) == 0 { // 身上一件都没有 = 刚开局: 先给出门装
 		plan.Start, plan.StartCost = startCombo(v)
 		if len(v.Start) > 0 {
@@ -183,7 +200,7 @@ func computeItemPlan() *itemPlan {
 	if !live {
 		myDeaths = 0 // 局内数据不新鲜/没认出自己时不按本局阵亡修正
 	}
-	rho, styleWhy := buildStyle(myDeaths, avgDeaths, gameTime)
+	rho, styleWhy := buildStyleFor(champ, myDeaths, avgDeaths, gameTime)
 	plan.Style = styleWhy
 	if mayhem {
 		plan.Warn = dbStaleNote(true)
@@ -255,8 +272,8 @@ func computeItemPlan() *itemPlan {
 	}
 
 	// 出装方向跟着身上的装备走(itemplan_dir.go): 核心三件挑和已有装备最贴近的那一套, 情境装按已有成装的属性方向加分。
-	// 物理转魔法/魔法转物理已经定了流派的不再换流派
-	dir := buildDirection(champ, mayhem, v, vid != "", owned, rho)
+	// 物理转魔法/魔法转物理已经定了流派、或用户偏好锁定流派时不再换流派
+	dir := buildDirectionOpt(champ, mayhem, v, vid != "", lockVariant, owned, rho, picked)
 	if conv.convert != "" { // 转换海克斯已经定了方向: 不按已有装备换核心, 也不按它们的属性方向加减分(卢登 + 魔法转物理时别把物理装降权)
 		dir = buildDir{v: v}
 		if len(v.Core) > 0 {
@@ -299,6 +316,9 @@ func computeItemPlan() *itemPlan {
 		if dir.boots != "" && conv.convert == "" {
 			b = dir.boots
 		}
+		if prefs.PrefBoot != "" && isFinal(prefs.PrefBoot) && isBoots(prefs.PrefBoot) {
+			b = prefs.PrefBoot
+		}
 		if isFinal(b) {
 			at := min(1, len(seq))
 			seq = append(seq[:at], append([]string{b}, seq[at:]...)...)
@@ -311,7 +331,7 @@ func computeItemPlan() *itemPlan {
 		nexts = append(append([]statRow(nil), dir.alt.Next...), v.Next...)
 	}
 	for _, r := range nexts {
-		if len(r.IDs) > 0 && dir.styleBonus(r.IDs[0]) > -1 { // 和已定的纯法强/纯攻击方向相反的不排在这里(情境装里降权后再说)
+		if len(r.IDs) > 0 && (!banned[r.IDs[0]] || owned[r.IDs[0]] > 0) && dir.styleBonus(r.IDs[0]) > -1 { // 和已定的纯法强/纯攻击方向相反的不排在这里(情境装里降权后再说)
 			add(r.IDs[0])
 		}
 	}
@@ -364,11 +384,17 @@ func computeItemPlan() *itemPlan {
 	var situ []sc
 	for _, r := range cands {
 		id := r.id
+		if banned[id] && owned[id] == 0 {
+			continue
+		}
 		// 装备档位(iesdev)只在热度相近时决胜: 体检显示它和实战装备胜率对不上, 不能压过热度
 		s := 0.25*tierBonus(champ.ITier[id]) + dir.styleBonus(id) + 2.5*r.pr // 和已有成装同一方向的加分(0~约 1)
 		s -= 1.6 * rho * (itemDefShare(id) - 0.5)                            // 风格: 稳健偏防御装, 激进偏输出装(±0.8)
 		if it := db.Items[id]; it != nil {
 			for _, t := range it.Tags {
+				if t == "shield" && !itemHasRealShield(id, it) {
+					continue // 剔除破盾装/振奋盔甲/软辅误标 shield 吃到的保命加权
+				}
 				s += boost[t] + adj.soft[t] // 海克斯的加权只影响排序, 不进 boost(不触发强插)
 			}
 		}
@@ -381,7 +407,21 @@ func computeItemPlan() *itemPlan {
 	for _, id := range seq {
 		inSeq[id] = true
 	}
-	// 阵容强烈需要但榜单没有的反制装, 插到核心之后(按标签名排序, 结果稳定)
+	// 阵容强烈需要但榜单没有的反制装, 插到核心之后(按己方伤害类型过滤, 限本英雄流派池或 ITier <= 3, 不强插跨系/冷门 T4-T5 装备)
+	myDmg := coreDmg(champ, core)
+	inChampPool := map[string]bool{}
+	for id := range seenSitu {
+		inChampPool[id] = true
+	}
+	for _, vv := range champ.Variants {
+		for _, rows := range [][]statRow{vv.Core, vv.Next, vv.Situ} {
+			for _, row := range rows {
+				for _, id := range row.IDs {
+					inChampPool[id] = true
+				}
+			}
+		}
+	}
 	btags := make([]string, 0, len(forceBoost))
 	for t := range forceBoost {
 		btags = append(btags, t)
@@ -389,6 +429,9 @@ func computeItemPlan() *itemPlan {
 	sort.Strings(btags)
 	for _, t := range btags {
 		if forceBoost[t] < 1.5 || t == "hp" {
+			continue
+		}
+		if (myDmg == "ad" && t == "mpen") || (myDmg == "ap" && t == "armpen") {
 			continue
 		}
 		covered := false
@@ -402,7 +445,12 @@ func computeItemPlan() *itemPlan {
 		}
 		bestID, bestT := "", 9
 		for id, tier := range champ.ITier {
-			if it := db.Items[id]; it != nil && buyable(id) && !it.Boots && !inSeq[id] && canAddExcl(id, seq, owned, picked) {
+			if it := db.Items[id]; it != nil && buyable(id) && !it.Boots && !inSeq[id] && !banned[id] &&
+				itemMatchesDmg(it, myDmg) && (inChampPool[id] || (tier > 0 && tier <= 3)) &&
+				canAddExcl(id, seq, owned, picked) {
+				if t == "shield" && !itemHasRealShield(id, it) {
+					continue
+				}
 				for _, tg := range it.Tags {
 					if tg == t && (tier < bestT || (tier == bestT && id < bestID)) {
 						bestID, bestT = id, tier
@@ -448,7 +496,7 @@ func computeItemPlan() *itemPlan {
 
 	// 针对装要不要提前、提到第几件: 威胁 × 你的脆弱度, 按风格定门槛(itemplan_threat.go, LOGIC.md 第 5 节)
 	urgentWhy := map[string]string{}
-	if id, pos, why := urgentDefense(champ, core, rho, threat, owned, seq, forceBoost, picked, hasBoots); id != "" {
+	if id, pos, why := urgentDefenseOpt(champ, core, rho, threat, owned, seq, forceBoost, picked, hasBoots, banned); id != "" {
 		var todoIdx []int
 		for i, x := range seq {
 			if owned[x] == 0 && !(isBoots(x) && hasBoots) {
@@ -541,8 +589,8 @@ func computeItemPlan() *itemPlan {
 			case budget < float64(cost):
 				row.Short = int(math.Ceil(float64(cost) - budget))
 				blocked = true
-				if slots < 6 && poolBefore != nil { // 有空格才能先买配件
-					row.Buy, row.BuyAt = buyNow(id, poolBefore, budget)
+				if poolBefore != nil { // 6 格满时若二级配件会消耗身上小件(slots+1-used<=6), 同样可先合成配件
+					row.Buy, row.BuyAt = buyNowFit(id, poolBefore, budget, slots, owned, picked)
 				}
 			case slots+1-used > 6:
 				row.Full = true
@@ -555,6 +603,39 @@ func computeItemPlan() *itemPlan {
 		}
 		plan.Rows = append(plan.Rows, row)
 		left--
+	}
+	// 800 金便宜重伤小件先挂提醒(LOGIC.md 第 5 节): 对面强回复、队友无重伤、身上无重伤小件/成装、下一件不带重伤、且背包有空格
+	if forceBoost["grievous"] >= 1.5 && (threat == nil || !threat.AllyGrievous) && len(raw) < 6 {
+		haveGriev := false
+		for id := range owned {
+			if it := db.Items[id]; it != nil && hasTag(it.Tags, "grievous") {
+				haveGriev = true
+				break
+			}
+		}
+		nextIsGriev := false
+		if nFinal < len(plan.Rows) {
+			if it := db.Items[plan.Rows[nFinal].ID]; it != nil && hasTag(it.Tags, "grievous") {
+				nextIsGriev = true
+			}
+		}
+		if !haveGriev && !nextIsGriev {
+			gID := "3123" // 死刑宣告(800)
+			switch {
+			case champ.Class == "tank":
+				gID = "3076" // 棘刺背心(800)
+			case myDmg == "ap":
+				gID = "3916" // 湮灭宝珠(800)
+			}
+			if db.Items[gID] != nil {
+				cost := itemGold(gID)
+				if live && gold >= float64(cost) {
+					plan.GrievousNow = "对面回复强, 可先花 " + itoa(cost) + " 金挂【" + itemName(gID) + "】(重伤)"
+				} else {
+					plan.GrievousNow = "对面回复强, 攒够 " + itoa(cost) + " 金可先挂【" + itemName(gID) + "】(重伤)"
+				}
+			}
+		}
 	}
 	// 满装替换建议已去掉: 装备档位和实战装备胜率对不上(db_report), 没有证据支撑「现在该卖掉它」
 	switch {
@@ -569,10 +650,43 @@ func computeItemPlan() *itemPlan {
 	return plan
 }
 
-// buyNow 买不起 id 时, 现在的钱能先买的它的配件: 配方树里身上还没有的配件中, 现在付得起(扣掉身上能用上的小件)、
-// 本身价值最大的那个(离成装最近)。玩家的习惯: 回家钱不够就先把能买的大配件买了, 下次回来补齐。
-// 每个候选都按同一份身上小件算价钱(只买一件, 不会两个候选同时用掉同一个小件)
+// formatThreatNote 由新鲜 liveThreat 生成 1 行局势摘要(供左侧覆层直显, 无显著信息返回空串)
+func formatThreatNote(th *liveThreat) string {
+	if th == nil {
+		return ""
+	}
+	var parts []string
+	switch {
+	case th.AP >= 0.6:
+		parts = append(parts, "法伤 "+itoa(int(th.AP*100))+"%")
+	case th.AD >= 0.6:
+		parts = append(parts, "物伤 "+itoa(int(th.AD*100))+"%")
+	case th.AP+th.AD > 0.5:
+		parts = append(parts, "混伤")
+	}
+	if th.Name != "" && th.Ratio >= 1.3 && th.Kills >= 4 {
+		parts = append(parts, "最肥 "+th.Name+"("+th.KDA+")")
+	}
+	if th.Healers > 0 && th.AllyGrievous {
+		parts = append(parts, "队友已有重伤")
+	} else if th.Healers >= 2 || th.EnemyHeal >= 3 {
+		parts = append(parts, "对面强回复")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "局势: " + strings.Join(parts, " · ")
+}
+
+// buyNow 买不起 id 时, 现在的钱能先买的它的配件(兼容旧签名, 按有空位算)
 func buyNow(id string, pool map[string]int, budget float64) (string, int) {
+	return buyNowFit(id, pool, budget, 0, nil, nil)
+}
+
+// buyNowFit 买不起 id 时, 现在的钱和背包格能先买的它的配件: 配方树里身上还没有的配件中, 现在付得起(扣掉身上能用上的小件)、
+// 买完后不超 6 格(slots+1-used <= 6, 支持 6 格满时合并二级配件)、且不被互斥组锁死、本身价值最大的那个。
+// 每个候选都按同一份身上小件算价钱(只买一件, 不会两个候选同时用掉同一个小件)
+func buyNowFit(id string, pool map[string]int, budget float64, slots int, owned map[string]int, picked []string) (string, int) {
 	db := curDB()
 	canon := func(x string) string {
 		if c := db.Items[x]; c != nil && c.Canon != "" {
@@ -604,13 +718,17 @@ func buyNow(id string, pool map[string]int, budget float64) (string, int) {
 		}
 	}
 	walk(id, 0)
+	groups := activeExclGroups(picked, owned)
 	best, bestG, bestCost := "", 0, 0
 	for _, comp := range cands {
+		if exclCompBlockedByOwned(comp, owned, groups) {
+			continue
+		}
 		tmp := make(map[string]int, len(pool))
 		for k, n := range pool {
 			tmp[k] = n
 		}
-		if cost, _ := payCost(comp, tmp); float64(cost) <= budget && db.Items[comp].Gold > bestG {
+		if cost, used := payCost(comp, tmp); float64(cost) <= budget && slots+1-used <= 6 && db.Items[comp].Gold > bestG {
 			best, bestG, bestCost = comp, db.Items[comp].Gold, cost
 		}
 	}

@@ -101,6 +101,60 @@ func TestItemPlanAug(t *testing.T) {
 	if p := withItems(245, []int{3068}, "1361"); len(p.Adjust) != 1 || !strings.Contains(p.Adjust[0], "璀璨回响") || strings.Contains(p.Adjust[0], "日炎圣盾") {
 		t.Errorf("任务只差璀璨回响: %q", p.Adjust)
 	}
+
+	// P0-3: 1154 海牛阿福的勇士(奖励不可买 994403 金铲铲) 不得把金铲铲塞进待买
+	if db.Augments["1154"] != nil {
+		p := plan(222, "1154")
+		for _, r := range p.Rows {
+			if r.ID == "994403" || !buyable(r.ID) {
+				t.Errorf("1154 不应推荐不可买奖励装 %s(%s)", r.ID, itemName(r.ID))
+			}
+		}
+	}
+	// 1318 升级：中娅在易(11)/德莱厄斯(122)等英雄上只推可买的 3157, 绝不推不可买 228002 巫师帽; 但已持有 228002 算满足
+	for _, cid := range []int{11, 122} {
+		if champByID(cid) == nil {
+			continue
+		}
+		p := plan(cid, "1318")
+		if first := p.Rows[0]; first.ID != "3157" {
+			t.Errorf("英雄 %d 选 1318 第一件应为可买的 3157 中娅沙漏, 实际 %s(%s)", cid, first.ID, itemName(first.ID))
+		}
+	}
+	if p := withItems(245, []int{228002}, "1318"); len(p.Adjust) != 0 {
+		t.Errorf("已有 228002 巫师帽时 1318 已满足, 不应再强推中娅: %q", p.Adjust)
+	}
+	// 4.0/新升级卡: 3150 升级：风暴狂涌(4646)、2157 升级：死亡之舞(6333)、1996 升级：耀光(咒刃)、1336 升级：无尽之刃(3031)
+	for _, tc := range []struct {
+		aug  string
+		want string
+	}{{"3150", "4646"}, {"2157", "6333"}, {"1336", "3031"}} {
+		if db.Augments[tc.aug] == nil || db.Items[tc.want] == nil {
+			continue
+		}
+		p := plan(245, tc.aug)
+		if p.Rows[0].ID != tc.want {
+			t.Errorf("海克斯 %s 应把 %s(%s) 提到第一件, 实际 %s(%s)", tc.aug, tc.want, itemName(tc.want), p.Rows[0].ID, itemName(p.Rows[0].ID))
+		}
+	}
+	if db.Augments["1996"] != nil {
+		p := plan(245, "1996")
+		spellblade := map[string]bool{"3078": true, "3100": true, "3508": true, "6662": true, "2510": true}
+		if !spellblade[p.Rows[0].ID] {
+			t.Errorf("1996 升级：耀光 应把咒刃成装提到第一件, 实际 %s(%s)", p.Rows[0].ID, itemName(p.Rows[0].ID))
+		}
+	}
+	// 全 173 英雄 × 所有带 items/needs 的海克斯不变量: adj.front 100% 为商店可买成装(buyable)
+	for _, c := range db.Champions {
+		for id := range db.Augments {
+			adj := computeAugAdjust(c, []string{id}, nil, map[string]int{})
+			for _, fid := range adj.front {
+				if !buyable(fid) {
+					t.Fatalf("英雄 %s 海克斯 %s 把不可买装备 %s(%s) 放进 adj.front", c.Title, id, fid, itemName(fid))
+				}
+			}
+		}
+	}
 }
 
 // TestRerollAdvice 推荐卡不刷; 明显更差且按钮可用的刷; 没数据/胜率更高/按钮用过的不刷

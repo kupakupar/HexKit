@@ -97,4 +97,49 @@ func TestAnalyzeLiveThreat(t *testing.T) {
 	if !strings.Contains(text(rs), "防劫") {
 		t.Errorf("应找到够格的劫: %s", text(rs))
 	}
+
+	// P0-1: 3 双水银鞋(3111) 或 3 件 300g 布甲(1029) 不触发穿透; 3 件魔抗成装只给 AP 推法穿, 不给纯 AD 金克丝推法穿
+	bootsOnly := []*livePlayer{
+		mkPlayer("Garen", "CHAOS", []int{3111, 1029}, 1, 1, 1),
+		mkPlayer("Darius", "CHAOS", []int{3111, 1029}, 1, 1, 1),
+		mkPlayer("Leona", "CHAOS", []int{3111, 1029}, 1, 1, 1),
+	}
+	b, _, _, _ = analyzeLive(champByID(99), nil, bootsOnly, 1500, 40, 30)
+	if b["mpen"] > 0 || b["armpen"] > 0 {
+		t.Errorf("仅水银鞋/布甲小件不应触发穿透强插: %v", b)
+	}
+	mrFinals := []*livePlayer{
+		mkPlayer("Garen", "CHAOS", []int{2504}, 1, 1, 1),
+		mkPlayer("Darius", "CHAOS", []int{3065}, 1, 1, 1),
+		mkPlayer("Leona", "CHAOS", []int{4401}, 1, 1, 1),
+	}
+	bAP, _, _, _ := analyzeLive(champByID(99), nil, mrFinals, 1500, 40, 30)
+	bAD, _, _, _ := analyzeLive(champByID(222), nil, mrFinals, 1500, 40, 30)
+	if bAP["mpen"] < 2.0 {
+		t.Errorf("AP 法师面对 3 件魔抗成装应加 mpen: %v", bAP)
+	}
+	if bAD["mpen"] > 0 {
+		t.Errorf("纯 AD 金克丝面对 3 件魔抗成装不应加 mpen: %v", bAD)
+	}
+
+	// P1-5: buildResponse 在 live=true 且 session.liveDmg=true 时不重复叠加敌方伤害类型抗性分
+	session.setForTest(func(st *sessionState) {
+		st.liveBoost = map[string]float64{"mr": 2.0}
+		st.liveReasons = []recoReason{{Text: "局内加权法伤 75% → 魔抗", Kind: "live", Tags: []string{"mr"}}}
+		st.liveDmg = true
+	})
+	defer session.setForTest(func(st *sessionState) {
+		st.liveBoost, st.liveReasons, st.liveDmg = nil, nil, false
+	})
+	resp := buildResponse(champByID(240), "", nil, []int{1, 99, 103, 134, 61}, true, true)
+	reasons, _ := resp["reasons"].([]recoReason)
+	dmgReasonCnt := 0
+	for _, r := range reasons {
+		if strings.Contains(r.Text, "法术") || strings.Contains(r.Text, "法伤") {
+			dmgReasonCnt++
+		}
+	}
+	if dmgReasonCnt != 1 {
+		t.Errorf("buildResponse 启用 liveDmg 时不应重复计算敌方伤害类型理由: count=%d reasons=%+v", dmgReasonCnt, reasons)
+	}
 }

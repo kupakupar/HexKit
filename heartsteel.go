@@ -32,28 +32,57 @@ var heartsteelStickers = []stickerInfo{
 	{"kayn", "凯隐", "+5% 全能吸血", 0.003},
 }
 
-// stickerValue 这张贴纸对这个英雄值几个点: 生命贴纸前排更值, 攻速贴纸射手更值, 全能吸血贴纸战士/刺客更值(仍是先验)
+// stickerValue 这张贴纸对这个英雄在当前轮次值几个点(augThink 与刷新卡位 bonus 共用同一口径):
+// 伊泽瑞尔双修英雄吃满、单系略低; 生命贴纸前排更值; 攻速贴纸射手更值; 全能吸血贴纸战士/刺客更值;
+// 成长型贴纸(伊泽瑞尔/瑟提/奎桑提)随轮次(1→4 屏)小幅递减(仍是先验)
 func stickerValue(st *stickerInfo, c *dbChamp) float64 {
-	v := st.value
-	if c == nil {
-		return v
+	return stickerValueRound(st, c, currentAugRound())
+}
+
+func stickerValueRound(st *stickerInfo, c *dbChamp, round int) float64 {
+	if st == nil {
+		return 0
 	}
-	switch st.key {
-	case "sett":
-		if c.Class == "tank" || c.Class == "fighter" {
-			v = 0.010
-		} else {
-			v = 0.006
+	v := st.value
+	if c != nil {
+		switch st.key {
+		case "ezreal":
+			if c.Dmg == "mixed" {
+				v = 0.014
+			} else {
+				v = 0.010
+			}
+		case "sett":
+			if c.Class == "tank" || c.Class == "fighter" {
+				v = 0.010
+			} else {
+				v = 0.006
+			}
+		case "yone":
+			switch c.Class {
+			case "marksman":
+				v = 0.010
+			case "fighter":
+				v = 0.008
+			default:
+				v = 0.007
+			}
+		case "kayn":
+			if c.Class == "fighter" || c.Class == "assassin" {
+				v = 0.005
+			}
 		}
-	case "yone":
-		if c.Class == "marksman" {
-			v = 0.010
-		} else {
-			v = 0.007
+	}
+	// 成长/等级型贴纸在早期轮次滚雪球空间更大, 末屏剩余成长空间变小
+	if round >= 1 && round <= 4 && (st.key == "ezreal" || st.key == "sett" || st.key == "ksante") {
+		switch round {
+		case 1:
+			v += 0.001
+		case 4:
+			v -= 0.002
 		}
-	case "kayn":
-		if c.Class == "fighter" || c.Class == "assassin" {
-			v = 0.005
+		if v < 0.002 {
+			v = 0.002
 		}
 	}
 	return v
@@ -176,7 +205,11 @@ func detectSticker(img *image.RGBA, k int, id string) string {
 	}
 	stickerSeen.Unlock()
 	if confirmed != "" {
-		logf("aug: 心之钢贴纸 卡%d %s → %s", k+1, curDB().Augments[id].Name, stickerOf(confirmed).name)
+		stName := confirmed
+		if st := stickerOf(confirmed); st != nil {
+			stName = st.name
+		}
+		logf("aug: 心之钢贴纸 卡%d %s → %s", k+1, augName(id), stName)
 	}
 	return confirmed
 }
