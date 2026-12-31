@@ -261,7 +261,8 @@ func lcuPollOnce() error {
 	}
 
 	// 队列/模式: 进入选人或对局时取一次
-	if phase != lastQueuePhase && (phase == "ChampSelect" || phase == "InProgress" || phase == "GameStart") {
+	prevPhase := lastQueuePhase
+	if phase != prevPhase && (phase == "ChampSelect" || phase == "InProgress" || phase == "GameStart") {
 		if b, err := lcuGet(cli, port, token, "/lol-gameflow/v1/session"); err == nil {
 			var gs struct {
 				GameData struct {
@@ -274,6 +275,13 @@ func lcuPollOnce() error {
 			if json.Unmarshal(b, &gs) == nil {
 				session.SetLCUQueue(gs.GameData.Queue.ID, gs.GameData.Queue.GameMode)
 			}
+		}
+	}
+	// 轮询兜底: WSS 断连或停在 PreEndOfGame/WaitingForStats 时也能幂等触发赛后对账与风格刷新
+	if isEndGamePhase(phase) && (!isEndGamePhase(prevPhase) || (session.GameID() != 0 && !isDecisionResultDone(session.GameID()))) {
+		go triggerDecisionResult()
+		if !isEndGamePhase(prevPhase) {
+			styleMarkDirty()
 		}
 	}
 	lastQueuePhase = phase

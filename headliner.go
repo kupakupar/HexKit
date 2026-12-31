@@ -66,6 +66,35 @@ func headlinerNow() string {
 	return headliner.band
 }
 
+// headlinerInfer 从局内强信号(如五杀技能卡、心之钢贴纸、计分板顶部)反向补认本局乐队。
+// 严格按当前对局 gameID 隔离; 本局已有乐队时不覆盖。
+func headlinerInfer(band, why string) bool {
+	return headlinerInferForGame(session.GameID(), band, why)
+}
+
+func headlinerInferForGame(game int64, band, why string) bool {
+	info := headlinerInfo(band)
+	if game == 0 || info == nil {
+		return false
+	}
+	if cur := session.GameID(); cur != game {
+		return false
+	}
+	headliner.Lock()
+	if headliner.game != game {
+		headliner.game, headliner.band, headliner.firstSeen = game, "", time.Now()
+		headliner.lastOCR, headliner.shot, headliner.tries, headliner.logged = time.Time{}, false, 0, false
+	}
+	if headliner.band != "" {
+		headliner.Unlock()
+		return false
+	}
+	headliner.band = band
+	headliner.Unlock()
+	logf("headliner: 通过 %s 补认本局乐队 %s(%s)", why, info.Title, info.Short)
+	return true
+}
+
 func headlinerInfo(id string) *headlinerBand {
 	for i := range headlinerBands {
 		if headlinerBands[i].ID == id {

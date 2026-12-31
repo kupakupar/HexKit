@@ -81,8 +81,34 @@ type lcuLobby struct {
 	} `json:"gameConfig"`
 }
 
+// isRequeueAllowedQueue 判断队列是否允许自动续局(海克斯大乱斗走 AutoRequeue，普通极地大乱斗 450 走 AutoRequeueARAM)。
+func isRequeueAllowedQueue(queue int, f lcuAutoFlags) bool {
+	if f.AutoRequeue && isMayhemQueue(queue) {
+		return true
+	}
+	if f.AutoRequeueARAM && queue == 450 {
+		return true
+	}
+	return false
+}
+
+// requeueEligible 纯逻辑资格校验(便于单测覆盖单排、自定义、队列开关与防挂机保护)。
+func requeueEligible(solo, custom bool, queue int, at, now time.Time, idle time.Duration, f lcuAutoFlags) (bool, string) {
+	if !f.AutoRequeue && !f.AutoRequeueARAM {
+		return false, "开关未开启"
+	}
+	if at.IsZero() || now.Sub(at) > 2*time.Hour || !solo || custom || !isRequeueAllowedQueue(queue, f) {
+		return false, "不是已开启续局的单排匹配队列"
+	}
+	if idle > 5*time.Minute {
+		return false, "5 分钟没有键盘鼠标操作"
+	}
+	return true, ""
+}
+
 func autoRequeue() {
-	if !lcuAutoGet().AutoRequeue || !requeueBusy.CompareAndSwap(false, true) {
+	f := lcuAutoGet()
+	if (!f.AutoRequeue && !f.AutoRequeueARAM) || !requeueBusy.CompareAndSwap(false, true) {
 		return
 	}
 	defer requeueBusy.Store(false)
@@ -90,12 +116,8 @@ func autoRequeue() {
 	requeueLobby.Lock()
 	solo, queue, custom, at := requeueLobby.solo, requeueLobby.queue, requeueLobby.custom, requeueLobby.at
 	requeueLobby.Unlock()
-	if at.IsZero() || time.Since(at) > 2*time.Hour || !solo || custom || !isMayhemQueue(queue) {
-		logf("requeue: 刚结束的不是单排匹配的海克斯大乱斗(单排=%v 队列=%d 自定义=%v), 不自动回房间", solo, queue, custom)
-		return
-	}
-	if idleFor() > 5*time.Minute {
-		logf("requeue: 5 分钟没有键盘鼠标操作, 不自动开下一局")
+	if ok, why := requeueEligible(solo, custom, queue, at, time.Now(), idleFor(), f); !ok {
+		logf("requeue: 不自动回房间(%s; 单排=%v 队列=%d 自定义=%v)", why, solo, queue, custom)
 		return
 	}
 	cli, port, token, err := lcuClient()
@@ -113,15 +135,13 @@ func autoRequeue() {
 	}
 	stillOK := func() bool {
 		p := phase()
-		return lcuAutoGet().AutoRequeue && (p == "EndOfGame" || p == "PreEndOfGame" || p == "WaitingForStats")
+		return isRequeueAllowedQueue(queue, lcuAutoGet()) && (p == "EndOfGame" || p == "PreEndOfGame" || p == "WaitingForStats")
 	}
 	guiNotify("8 秒后自动回房间并开始下一局", "不想要就点别处离开结算界面, 或在托盘里关掉「对局结束自动回房间」")
 	// 等结算记录写完(decisions.go), 最多 15 秒; 结算界面至少停 8 秒
 	start := time.Now()
 	for time.Since(start) < 15*time.Second {
-		decisionMu.Lock()
-		done := decisionLastResult == game
-		decisionMu.Unlock()
+		done := isDecisionResultDone(game)
 		if done && time.Since(start) >= 8*time.Second {
 			break
 		}
@@ -156,14 +176,15 @@ func autoRequeue() {
 	if json.Unmarshal(b, &lobby) != nil {
 		return
 	}
+	fNow := lcuAutoGet()
 	switch {
-	case !lcuAutoGet().AutoRequeue:
+	case !fNow.AutoRequeue && !fNow.AutoRequeueARAM:
 		return
 	case len(lobby.Members) != 1 || !lobby.LocalMember.IsLeader:
 		logf("requeue: 已回房间; 房间里有 %d 人, 不替大家开匹配", len(lobby.Members))
 		return
-	case !isMayhemQueue(lobby.GameConfig.QueueID) || lobby.GameConfig.IsCustom:
-		logf("requeue: 已回房间; 房间队列 %d 不是海克斯大乱斗, 不开始匹配", lobby.GameConfig.QueueID)
+	case !isRequeueAllowedQueue(lobby.GameConfig.QueueID, fNow) || lobby.GameConfig.IsCustom:
+		logf("requeue: 已回房间; 房间队列 %d 未开启自动续局或为自定义, 不开始匹配", lobby.GameConfig.QueueID)
 		return
 	case phase() != "Lobby":
 		return
@@ -172,5 +193,5 @@ func autoRequeue() {
 		logf("requeue: 开始匹配失败: %v", err)
 		return
 	}
-	logf("requeue: 已自动回房间并开始下一局匹配")
+	logf("requeue: 已自动回房间并开始下一局匹配(队列 %d)", lobby.GameConfig.QueueID)
 }

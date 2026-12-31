@@ -229,3 +229,63 @@ func TestRelicNormalize(t *testing.T) {
 		t.Fatalf("应保持 2:30 并补出 1:45 的一对: %v", n)
 	}
 }
+
+func TestRelicMinimapOnLeft(t *testing.T) {
+	setRelicSpotsForTest(7101, 12, 1920, 1080, relicFallbackSpots(1920, 1080, false))
+	if relicMinimapOnLeft() {
+		t.Fatalf("右下角血包不应判为左手小地图")
+	}
+	setRelicSpotsForTest(7102, 12, 1920, 1080, relicFallbackSpots(1920, 1080, true))
+	if !relicMinimapOnLeft() {
+		t.Fatalf("左下角血包应判为左手小地图")
+	}
+	setRelicSpotsForTest(7103, 12, 1920, 1080, nil)
+	if relicMinimapOnLeft() {
+		t.Fatalf("空点位应默认返回 false")
+	}
+}
+
+func TestRelicFromTabFallbackAndPersistGuard(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	W, H := 1920, 1080
+	img := image.NewRGBA(image.Rect(0, 0, W, H))
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			img.SetRGBA(x, y, color.RGBA{90, 115, 70, 255}) // 非灰屏
+		}
+	}
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.gameMode, st.mapNumber, st.inGame = 7201, "KIWI", 12, true
+		st.gameTime, st.liveAt = 160, time.Now()
+	})
+	setRelicSpotsForTest(0, 0, 0, 0, nil)
+
+	// 若某格读不出(-1), 不生成兜底点位
+	badCells := []relicCell{{avail: true, secs: -1}, {avail: false, secs: -1}, {avail: false, secs: 40}, {avail: true, secs: -1}}
+	relicFromTab(7201, img, badCells, 160)
+	if n := len(relicSpotsSnapshot()); n != 0 {
+		t.Fatalf("计时不完整时不应生成兜底点位, 得到 %d", n)
+	}
+
+	// 4 格清晰计时: 生成低置信兜底点位, 并且能输出倒计时且绝不写盘
+	goodCells := []relicCell{{avail: true, secs: -1}, {avail: false, secs: 45}, {avail: false, secs: 70}, {avail: true, secs: -1}}
+	relicFromTab(7201, img, goodCells, 160)
+	spots := relicSpotsSnapshot()
+	if len(spots) != 4 {
+		t.Fatalf("应生成 4 个兜底点位, 得到 %d", len(spots))
+	}
+	for _, sp := range spots {
+		if !sp.fallback {
+			t.Errorf("兜底点位应标记 fallback=true: %+v", sp)
+		}
+	}
+	if _, err := os.Stat(relicFile()); err == nil {
+		t.Fatalf("低置信兜底点位绝不能落盘到 relic_spots.json")
+	}
+	// 后续 relicObserve 帧不应清掉兜底点位刚校准出的倒计时
+	relicObserve(img, false)
+	labels, _, _ := relicLabels()
+	if len(labels) != 2 {
+		t.Fatalf("relicObserve 后应保留 2 个 Tab 校准出的兜底倒计时, 得到 %v", labels)
+	}
+}

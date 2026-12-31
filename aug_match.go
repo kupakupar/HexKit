@@ -491,6 +491,7 @@ type augChoice struct {
 	TextB    int      `json:"textB,omitempty"`   // 卡片描述文字最低处(截图坐标), 理由横幅在它下面
 	Reroll   int      `json:"reroll,omitempty"`  // 卡片下面的刷新按钮: 1 = 还能刷, -1 = 已用掉, 0 = 看不出
 	Sticker  string   `json:"sticker,omitempty"` // 心之钢贴纸(4.0, heartsteel.go): 成员 key, 空 = 没有/没读到
+	Badges   []string `json:"badges,omitempty"`  // 卡底官方徽章信号(潜力组合/额外强化/近期上新), 只读事实不改估值 V
 	Snapped  bool     `json:"-"`                 // 矩形按金边量准了(卡位跟踪优先用它)
 }
 

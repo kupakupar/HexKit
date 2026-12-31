@@ -83,3 +83,45 @@ func TestHeadlinerOCR(t *testing.T) {
 		t.Fatalf("应认出命令行, 得到 %q", got)
 	}
 }
+
+func TestHeadlinerInferAndGameIsolation(t *testing.T) {
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 61001
+	})
+	if !headlinerInfer("Pentakill", "单测") || headlinerNow() != "Pentakill" {
+		t.Fatalf("应通过反向补认锁定 Pentakill, 得到 %q", headlinerNow())
+	}
+	// 已有乐队时不允许覆盖
+	if headlinerInfer("Heartsteel", "冲突") || headlinerNow() != "Pentakill" {
+		t.Fatalf("已有乐队时不应被覆盖, 得到 %q", headlinerNow())
+	}
+	// 过期 gameID 不得写入
+	if headlinerInferForGame(61000, "Worlds", "过期") {
+		t.Fatalf("过期 gameID 不应写入")
+	}
+	// 换局立即清空且允许新局补认
+	session.setForTest(func(s *sessionState) {
+		s.gameID = 61002
+	})
+	if got := headlinerNow(); got != "" {
+		t.Fatalf("换局后乐队应清空, 得到 %q", got)
+	}
+	// notePentaOffer 自动反向补认 Pentakill
+	img := image.NewRGBA(image.Rect(0, 0, 1920, 1080))
+	notePentaOffer(img, [3]int{1, 2, 3}, 0, 0, 0)
+	if got := headlinerNow(); got != "Pentakill" {
+		t.Fatalf("五杀技能卡应自动补认 Pentakill, 得到 %q", got)
+	}
+}
+
+func TestMatchHeadlinerTabStrict(t *testing.T) {
+	if b, strong := matchHeadlinerTabStrict("命令行 被黑入的刷新"); b != "CommandLine" || !strong {
+		t.Errorf("双关键词命中应为强确认: band=%q strong=%v", b, strong)
+	}
+	if b, strong := matchHeadlinerTabStrict("命令行"); b != "CommandLine" || strong {
+		t.Errorf("单关键词不应强确认(需两帧一致): band=%q strong=%v", b, strong)
+	}
+	if b, strong := matchHeadlinerTabStrict("对敌人造成真实伤害"); b != "" || strong {
+		t.Errorf("非乐队文案不应误认: band=%q strong=%v", b, strong)
+	}
+}

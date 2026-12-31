@@ -1,0 +1,220 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHotkeyDispatchAndToast(t *testing.T) {
+	fired := 0
+	handlers := map[int]func(){
+		1: func() { fired += 1 },
+		2: func() { fired += 10 },
+	}
+	if !dispatchHotkey(handlers, 1) || !dispatchHotkey(handlers, 2) || dispatchHotkey(handlers, 99) {
+		t.Fatalf("dispatchHotkey 返回值异常")
+	}
+	if fired != 11 {
+		t.Fatalf("dispatchHotkey 应触发 1+10=11, 得到 %d", fired)
+	}
+
+	// F9 覆层显隐原子翻转
+	overlayUserHidden.Store(false)
+	if !toggleOverlayHidden() || !isOverlayUserHidden() {
+		t.Fatalf("第一次按 F9 应隐藏覆层")
+	}
+	if toggleOverlayHidden() || isOverlayUserHidden() {
+		t.Fatalf("第二次按 F9 应恢复覆层")
+	}
+
+	// 2 秒轻反馈超时失效
+	now := time.Now()
+	setAugHotkeyToast("F8: 识别成功", 2*time.Second)
+	if msg, ok := augHotkeyToastAt(now.Add(500 * time.Millisecond)); !ok || msg != "F8: 识别成功" {
+		t.Fatalf("有效期内应返回文案: %q %v", msg, ok)
+	}
+	if _, ok := augHotkeyToastAt(now.Add(3 * time.Second)); ok {
+		t.Fatalf("超过 2 秒应自动失效")
+	}
+	if got := formatF8Toast(false, "截图是黑屏(游戏可能是独占全屏)"); got != "F8: 黑屏请改无边框" {
+		t.Errorf("黑屏提示文案错: %q", got)
+	}
+}
+
+func TestAutoFlagsAndRequeueARAM(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	// 重置为默认零值: 所有自动化写开关默认关闭
+	lcuAutoUpdate(func(f *lcuAutoFlags) { *f = lcuAutoFlags{} })
+	def := lcuAutoGet()
+	if def.Accept || def.Reroll || def.AutoOpen || def.AutoRequeue || def.AutoRequeueARAM || def.HideWinRate || def.HideThinkPanel {
+		t.Fatalf("所有自动化/隐藏开关默认必须关闭: %+v", def)
+	}
+
+	// /feat/auto POST 更新新字段 + 越界值钳位
+	req := httptest.NewRequest(http.MethodPost, "/feat/auto?hideWinRate=1&overlayAlpha=2&overlayScale=1&hideThinkPanel=1&autoRequeueARAM=1&buildStyle=safe", nil)
+	rw := httptest.NewRecorder()
+	featAuto(rw, req)
+	if rw.Code != 200 {
+		t.Fatalf("POST /feat/auto 失败: %d %s", rw.Code, rw.Body.String())
+	}
+	got := lcuAutoGet()
+	if !got.HideWinRate || got.OverlayAlpha != 2 || got.OverlayScale != 1 || !got.HideThinkPanel || !got.AutoRequeueARAM || got.BuildStyle != "safe" {
+		t.Fatalf("新配置字段未生效: %+v", got)
+	}
+	// 坏值钳位
+	bad := lcuAutoFlags{OverlayAlpha: 9, OverlayScale: -1, BuildStyle: "invalid"}
+	normalizeAutoFlags(&bad)
+	if bad.OverlayAlpha != 0 || bad.OverlayScale != 0 || bad.BuildStyle != "" {
+		t.Fatalf("越界值未钳位: %+v", bad)
+	}
+
+	// 450 续局资格校验(保留单排、非自定义、活跃操作保护)
+	now := time.Now()
+	at := now.Add(-10 * time.Minute)
+	fARAM := lcuAutoFlags{AutoRequeueARAM: true}
+	if ok, _ := requeueEligible(true, false, 450, at, now, time.Minute, fARAM); !ok {
+		t.Errorf("开启 AutoRequeueARAM 时单排 450 应允许续局")
+	}
+	if ok, _ := requeueEligible(true, false, 3270, at, now, time.Minute, fARAM); ok {
+		t.Errorf("只开 AutoRequeueARAM 时不应续海克斯 3270")
+	}
+	if ok, _ := requeueEligible(false, false, 450, at, now, time.Minute, fARAM); ok {
+		t.Errorf("组排 450 绝不允许续局")
+	}
+	if ok, _ := requeueEligible(true, true, 450, at, now, time.Minute, fARAM); ok {
+		t.Errorf("自定义房间绝不允许续局")
+	}
+	if ok, _ := requeueEligible(true, false, 450, at, now, 6*time.Minute, fARAM); ok {
+		t.Errorf("超过 5 分钟无操作绝不允许续局")
+	}
+}
+
+func TestMatchCardBadges(t *testing.T) {
+	got := matchCardBadges("【潜力组合】· 近期上新")
+	if len(got) != 2 || got[0] != "潜力组合" || got[1] != "近期上新" {
+		t.Fatalf("徽章匹配错: %v", got)
+	}
+	if got := matchCardBadges("额外强化效果"); len(got) != 1 || got[0] != "额外强化" {
+		t.Fatalf("额外强化未匹配: %v", got)
+	}
+	if got := matchCardBadges("普通海克斯描述文字"); len(got) != 0 {
+		t.Fatalf("普通描述不应误匹配徽章: %v", got)
+	}
+}
+
+func TestDecisionOfferRerollsAndItems(t *testing.T) {
+	t.Setenv("HEXKIT_DATADIR", t.TempDir())
+	setDB(recoLoadDB())
+	db := curDB()
+	if db == nil {
+		t.Skip("没有推荐库")
+	}
+	// 找一件成装与一件非成装小件
+	finalID, compID := 0, 0
+	for id, it := range db.Items {
+		if it.Final && finalID == 0 {
+			for _, r := range id {
+				finalID = finalID*10 + int(r-'0')
+			}
+		} else if !it.Final && compID == 0 {
+			for _, r := range id {
+				compID = compID*10 + int(r-'0')
+			}
+		}
+		if finalID != 0 && compID != 0 {
+			break
+		}
+	}
+
+	session.setForTest(func(st *sessionState) {
+		st.gameID, st.myChamp = 88801, 103
+		st.myItems = []int{finalID, compID, finalID}
+		st.myItemsOK = true
+	})
+	headlinerInferForGame(88801, "Heartsteel", "测试")
+
+	// 设置刷新期望缓存: 建议刷卡位 2 ("1004")
+	rerollCache.Lock()
+	rerollCache.gain = []float64{0, 0, 0.015}
+	rerollCache.Unlock()
+
+	augShown.Lock()
+	augShown.at, augShown.game, augShown.rerolls = time.Time{}, 0, nil
+	augShown.Unlock()
+
+	c1 := []augChoice{
+		{Slot: 0, ID: "1001", Est: 0.54, Best: true, Reroll: 1, Sticker: "sett", Badges: []string{"潜力组合"}},
+		{Slot: 1, ID: "1002", Est: 0.51, Reroll: 1},
+		{Slot: 2, ID: "1004", Est: 0.46, Reroll: 1},
+	}
+	noteAugShown(c1, nil, 1)
+
+	// 模拟刷掉卡位 2: "1004" → "1005"
+	c2 := []augChoice{
+		{Slot: 0, ID: "1001", Est: 0.54, Best: true, Reroll: 1, Sticker: "sett", Badges: []string{"潜力组合"}},
+		{Slot: 1, ID: "1002", Est: 0.51, Reroll: 1},
+		{Slot: 2, ID: "1005", Est: 0.53, Reroll: -1},
+	}
+	noteAugShown(c2, nil, 1)
+	decisionOffer("1001", []string{"1011", "1011"})
+
+	raw, err := os.ReadFile(filepath.Join(dataDir(), "decisions.jsonl"))
+	if err != nil {
+		t.Fatalf("未写入 decisions.jsonl: %v", err)
+	}
+	var rec decisionRec
+	if err := json.Unmarshal([]byte(strings.TrimSpace(string(raw))), &rec); err != nil {
+		t.Fatalf("解析记录失败: %v", err)
+	}
+	if rec.Band != "Heartsteel" {
+		t.Errorf("Band=%q, 应为 Heartsteel", rec.Band)
+	}
+	if len(rec.Stickers) != 3 || rec.Stickers[0] != "sett" {
+		t.Errorf("Stickers 错: %v", rec.Stickers)
+	}
+	if len(rec.Badges) != 3 || len(rec.Badges[0]) != 1 || rec.Badges[0][0] != "潜力组合" {
+		t.Errorf("Badges 错: %v", rec.Badges)
+	}
+	if len(rec.Rerolls) != 1 || rec.Rerolls[0].From != "1004" || rec.Rerolls[0].To != "1005" || !rec.Rerolls[0].Followed {
+		t.Errorf("同屏刷新序列未正确记录: %+v", rec.Rerolls)
+	}
+	if len(rec.Items) != 1 || rec.Items[0] != itoa(finalID) {
+		t.Errorf("Items 应只保留去重后的成装 %d, 得到 %v", finalID, rec.Items)
+	}
+	if len(rec.Prior) != 1 {
+		t.Errorf("Prior 应去重: %v", rec.Prior)
+	}
+}
+
+func TestReconcileTabPicks(t *testing.T) {
+	all := [][]string{
+		{"103", "100", "1001", "1002"}, // 自己
+		{"222", "100", "1004", "1005"}, // 队友
+		{"238", "200", "1006", "1007"}, // 对手 1
+		{"157", "200", "1011"},         // 对手 2
+	}
+	other := tabOtherFacts{
+		Game: 1,
+		Players: []tabPlayerAugs{
+			{Team: 0, Row: 1, ChampID: 222, Enemy: false, AugIDs: []string{"1004"}},
+			{Team: 1, Row: 0, ChampID: 238, Enemy: true, AugIDs: []string{"1006", "9999"}}, // 1 对 1 错
+			{Team: 1, Row: 1, ChampID: 0, Enemy: true, AugIDs: []string{"1011"}},           // 未认出英雄但敌方阵营命中
+		},
+	}
+	st, wrong := reconcileTabPicks([]string{"1001", "1002"}, all, 103, "100", []string{"1001", "1001", "1099"}, other)
+	if st.SelfFound != 2 || st.SelfRight != 1 || st.SelfTotal != 2 || len(wrong) != 1 {
+		t.Errorf("自己对账异常: %+v wrong=%v", st, wrong)
+	}
+	if st.OtherFound != 4 || st.OtherRight != 3 || st.OtherTotal != 5 {
+		t.Errorf("他人 Tab 对账异常: %+v", st)
+	}
+	if !isEndGamePhase("PreEndOfGame") || !isEndGamePhase("WaitingForStats") || !isEndGamePhase("EndOfGame") || isEndGamePhase("InProgress") {
+		t.Errorf("isEndGamePhase 判断异常")
+	}
+}

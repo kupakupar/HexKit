@@ -92,10 +92,12 @@ func augProcessShot(img *image.RGBA, src string, ox, oy int, ghwnd uintptr, imme
 	offerShown := active || cardFramesAt(img) >= 2
 	if !offerShown {
 		stickerScreenGone() // 没有选卡界面: 上一屏的贴纸记录作废(heartsteel.go)
+		badgeScreenGone()   // 没有选卡界面: 上一屏的卡底信号记录作废(augocr.go)
 	}
 	relicObserve(img, offerShown) // 血包计时顺便看小地图(三选一界面画面变暗, 不用)
 	if source == "auto" && !offerShown {
-		tabObserve(img) // 按着 Tab 时顺便读计分板上自己的海克斯(tabboard.go)
+		tabObserve(img)        // 按着 Tab 时顺便读计分板上自己与敌我海克斯(tabboard.go)
+		deathRecapObserve(img) // 阵亡态动态量死亡回顾底边(deathrecap.go, 零额外截图)
 	}
 	if source == "auto" {
 		headlinerObserve(img) // 开局认本局乐队(headliner.go; 出生时第一屏三选一和公告同时在, 三选一开着也看)
@@ -152,6 +154,7 @@ func augProcessShot(img *image.RGBA, src string, ox, oy int, ghwnd uintptr, imme
 		return false // 不覆盖手动结果
 	}
 	augState.ScanMs = time.Since(t0).Milliseconds()
+	augHealthNoteScan(augState.ScanMs, strings.Contains(res.reason, "黑屏"))
 	// 卡位跟踪(augtrack.go): 读到名字的更新进卡位记忆, 显示的是稳定的那份
 	now := time.Now()
 	nFresh := 0
@@ -165,6 +168,17 @@ func augProcessShot(img *image.RGBA, src string, ox, oy int, ghwnd uintptr, imme
 	activeOCR := augState.Active && len(augState.Choices) > 0 && augState.Choices[0].By == "ocr"
 	if byOCR || activeOCR { // 图标路线(没有中文 OCR 的电脑)不走跟踪
 		merged := trackOffer(&augState.slots, augState.Active, res.choices, fresh, img.Bounds().Dy(), now)
+		// 同步卡底信号到已采信卡位(不改 augtrack.go, 保证后续帧不丢 Badges)
+		for _, c := range res.choices {
+			if c.Slot >= 0 && c.Slot < 3 && len(c.Badges) > 0 && augState.slots[c.Slot].c.ID == c.ID {
+				augState.slots[c.Slot].c.Badges = append([]string(nil), c.Badges...)
+			}
+		}
+		for i := range merged {
+			if k := merged[i].Slot; k >= 0 && k < 3 && augState.slots[k].c.ID == merged[i].ID && len(augState.slots[k].c.Badges) > 0 {
+				merged[i].Badges = append([]string(nil), augState.slots[k].c.Badges...)
+			}
+		}
 		switch {
 		case nFresh == 0: // 一张都没读到: 当作没有(连续两次收起; 卡片还在时至少能读到一张)
 			res.ok = false
@@ -200,6 +214,7 @@ func augProcessShot(img *image.RGBA, src string, ox, oy int, ghwnd uintptr, imme
 		return false
 	}
 	if sig != augState.pending || !augState.Active {
+		augHealthNoteOffer()
 		names := []string{}
 		for _, c := range res.choices {
 			n := c.Name
@@ -360,6 +375,7 @@ func closeOffer() {
 	augState.slots, augState.warm = [3]slotTrack{}, 0
 	augState.Unlock()
 	stickerOfferClosed()
+	badgeOfferClosed()
 	if src == "auto" || src == "f8" {
 		augOfferClosed(choices, latest)
 	}
@@ -414,16 +430,147 @@ func augIsActive() bool {
 	return augState.Active
 }
 
-// ---------- 全局热键 F8 ----------
+// ---------- 运行期覆层热键状态、轻反馈与观测健康 ----------
+
+var overlayUserHidden atomic.Bool
+
+// toggleOverlayHidden 翻转 F9 一键临时隐藏左侧覆层状态(仅运行期有效, 不落盘), 返回切换后是否隐藏。
+func toggleOverlayHidden() bool {
+	for {
+		old := overlayUserHidden.Load()
+		if overlayUserHidden.CompareAndSwap(old, !old) {
+			return !old
+		}
+	}
+}
+
+func isOverlayUserHidden() bool { return overlayUserHidden.Load() }
+
+var augToast struct {
+	sync.Mutex
+	msg   string
+	until time.Time
+}
+
+func setAugHotkeyToast(msg string, dur time.Duration) {
+	if dur <= 0 {
+		dur = 2 * time.Second
+	}
+	augToast.Lock()
+	augToast.msg, augToast.until = msg, time.Now().Add(dur)
+	augToast.Unlock()
+}
+
+// augHotkeyToast 返回当前有效的无焦点热键轻反馈文案(超时自动失效)。
+func augHotkeyToast() (string, bool) {
+	return augHotkeyToastAt(time.Now())
+}
+
+func augHotkeyToastAt(now time.Time) (string, bool) {
+	augToast.Lock()
+	defer augToast.Unlock()
+	if augToast.msg == "" || now.After(augToast.until) {
+		return "", false
+	}
+	return augToast.msg, true
+}
+
+func formatF8Toast(ok bool, note string) string {
+	if ok {
+		return "F8: 识别成功"
+	}
+	switch {
+	case strings.Contains(note, "黑屏"):
+		return "F8: 黑屏请改无边框"
+	case note != "":
+		return "F8: " + note
+	default:
+		return "F8: 未检测到三选一"
+	}
+}
+
+type augHealthSnapshot struct {
+	LastScanMs  int64
+	TotalScans  int
+	OfferHits   int
+	BlackFrames int
+}
+
+var augHealth struct {
+	sync.Mutex
+	lastScanMs  int64
+	totalScans  int
+	offerHits   int
+	blackFrames int
+}
+
+func augHealthNoteScan(ms int64, isBlack bool) {
+	augHealth.Lock()
+	augHealth.lastScanMs = ms
+	augHealth.totalScans++
+	if isBlack {
+		augHealth.blackFrames++
+	}
+	augHealth.Unlock()
+}
+
+func augHealthNoteOffer() {
+	augHealth.Lock()
+	augHealth.offerHits++
+	augHealth.Unlock()
+}
+
+func augHealthSnap() augHealthSnapshot {
+	augHealth.Lock()
+	defer augHealth.Unlock()
+	return augHealthSnapshot{
+		LastScanMs:  augHealth.lastScanMs,
+		TotalScans:  augHealth.totalScans,
+		OfferHits:   augHealth.offerHits,
+		BlackFrames: augHealth.blackFrames,
+	}
+}
+
+// ---------- 全局热键 F8 / F9 ----------
 
 func augHotkeyLoop() {
-	const vkF8 = 0x77
-	if !watchGlobalHotkey(1, 0x4000 /*MOD_NOREPEAT*/, vkF8,
-		func() { logf("aug: F8 热键已注册") },
-		func() { go augScanOnce(true, "f8") },
-	) {
-		logf("aug: F8 热键注册失败(可能被别的程序占用)")
-	}
+	const (
+		vkF8        = 0x77
+		vkF9        = 0x78
+		modNoRepeat = 0x4000
+	)
+	watchGlobalHotkeys([]hotkeyBinding{
+		{
+			ID:           1,
+			Mod:          modNoRepeat,
+			VK:           vkF8,
+			OnRegistered: func() { logf("aug: F8 热键已注册") },
+			OnFailed:     func() { logf("aug: F8 热键注册失败(可能被别的程序占用)") },
+			OnTrigger: func() {
+				go func() {
+					setAugHotkeyToast("F8: 正在识别...", 2*time.Second)
+					ok := augScanOnce(true, "f8")
+					setAugHotkeyToast(formatF8Toast(ok, augNote()), 2*time.Second)
+				}()
+			},
+		},
+		{
+			ID:           2,
+			Mod:          modNoRepeat,
+			VK:           vkF9,
+			OnRegistered: func() { logf("aug: F9 热键已注册(一键显隐左侧覆层)") },
+			OnFailed:     func() { logf("aug: F9 热键注册失败(可能被别的程序占用)") },
+			OnTrigger: func() {
+				if toggleOverlayHidden() {
+					logf("aug: F9 已临时隐藏左侧覆层")
+					setAugHotkeyToast("F9: 已隐藏左侧出装(再按恢复)", 2*time.Second)
+				} else {
+					logf("aug: F9 已恢复显示左侧覆层")
+					setAugHotkeyToast("F9: 已恢复左侧出装", 2*time.Second)
+				}
+			},
+		},
+	})
 }
 
 func augHTTPState() map[string]any {

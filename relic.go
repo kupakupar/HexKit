@@ -53,6 +53,7 @@ type relicSpot struct {
 	lastObs   float64 // 上一次有效观察的对局时间(隔太久连续计数作废)
 	cached    bool    // 来自上一局存下的位置, 本局还没核对
 	learned   bool    // 本局刚学到的(还没和另一批互相印证)
+	fallback  bool    // 未学到位置时按标准小地图推算的低置信兜底位置(不落盘, 学到真实位置后自动覆盖)
 	tabPend   float64 // 计分板顶部计时读到的、和已有计时对不上的重生时刻(再读到一次一样的才改)
 	tabPendAt time.Time
 }
@@ -91,11 +92,17 @@ type relicSaveReq struct {
 }
 
 func relicPrepareSaveLocked(key string, spots []*relicSpot) *relicSaveReq {
-	relic.saveSeq++
 	var l []relicSaved
 	for _, s := range spots {
+		if s == nil || s.fallback {
+			continue
+		}
 		l = append(l, relicSaved{s.X, s.Y, s.R, s.Spawn, math.Round(s.FP), math.Round(s.FA)})
 	}
+	if len(l) == 0 && len(spots) > 0 { // 全是低置信兜底点位时不覆写磁盘上的已验证缓存
+		return nil
+	}
+	relic.saveSeq++
 	return &relicSaveReq{seq: relic.saveSeq, key: key, spots: l}
 }
 
@@ -233,6 +240,12 @@ func relicObserveLocked(img *image.RGBA, t float64, game int64, mapN, W, H int, 
 		return greenAt(img, img.Rect.Min.X+x, img.Rect.Min.Y+y)
 	}
 	for _, s := range relic.spots {
+		if s.fallback { // 低置信兜底点位不做小地图像素判定, 保留计分板校准出的倒计时直至过期
+			if t < s.Spawn || (s.state == 2 && t >= s.respawn+2) {
+				s.state, s.absentN = 0, 0
+			}
+			continue
+		}
 		span := s.FP - s.FA
 		if t < s.Spawn || span < 6 {
 			s.state, s.absentN = 0, 0
@@ -394,7 +407,7 @@ func relicLearn(T float64, img *image.RGBA) *relicSaveReq {
 	}
 	var old []*relicSpot
 	for _, s := range relic.spots {
-		if s.Spawn == T {
+		if s.Spawn == T && !s.fallback {
 			old = append(old, s)
 		}
 	}
@@ -481,9 +494,10 @@ func relicLearn(T float64, img *image.RGBA) *relicSaveReq {
 	other, k := relicOther(spawn)
 	have := false
 	for _, s := range relic.spots {
-		have = have || s.Spawn == other
+		have = have || (s.Spawn == other && !s.fallback)
 	}
 	if known && !have {
+		relicDrop(other) // 若另一对仍是低置信兜底位置, 用刚学到的一对按精确比例覆盖
 		for _, c := range best {
 			x, y := cx+(float64(c.x)-cx)*k, cy+(float64(c.y)-cy)*k
 			relic.spots = append(relic.spots, &relicSpot{X: int(math.Round(x)), Y: int(math.Round(y)), R: c.r, Spawn: other, FP: c.fp, FA: c.fa, lastObs: relic.lastT, learned: true})
@@ -539,6 +553,9 @@ func relicCrossCheck() *relicSaveReq {
 	mid := map[float64][2]float64{}
 	cnt := map[float64]int{}
 	for _, s := range relic.spots {
+		if s.fallback {
+			continue
+		}
 		m := mid[s.Spawn]
 		mid[s.Spawn] = [2]float64{m[0] + float64(s.X)/2, m[1] + float64(s.Y)/2}
 		cnt[s.Spawn]++
@@ -796,6 +813,54 @@ func relicSpotCounts() (total, cached int) {
 	return total, cached
 }
 
+// relicMinimapOnLeft 根据已学/已载入的血包坐标判断小地图是否在屏幕左半边(供左侧出装避让左手小地图)。
+func relicMinimapOnLeft() bool {
+	relic.Lock()
+	defer relic.Unlock()
+	if len(relic.spots) == 0 || relic.w <= 0 {
+		return false
+	}
+	var sumX float64
+	n := 0
+	for _, s := range relic.spots {
+		if s != nil {
+			sumX += float64(s.X)
+			n++
+		}
+	}
+	if n == 0 {
+		return false
+	}
+	return sumX/float64(n) < float64(relic.w)/2
+}
+
+// relicFallbackSpots 嚎哭深渊(map 12)按默认 100% 缩放小地图比例生成的低置信兜底位置(不落盘, 后续正常学习会覆盖)。
+// 实测比例取自 2560×1440 实战截图: 小地图中心距角落 0.1115H, 远对半距 0.0481H(±0.0340H), 近对 = 远对 × 0.407。
+func relicFallbackSpots(W, H int, onLeft bool) []*relicSpot {
+	fh := float64(H)
+	cd := 0.1115 * fh
+	cx := float64(W) - cd
+	if onLeft {
+		cx = cd
+	}
+	cy := fh - cd
+	od := 0.0340 * fh
+	id := od * 0.407
+	r := max(3, int(math.Round(0.0028*fh)))
+	mk := func(x, y, spawn float64) *relicSpot {
+		return &relicSpot{
+			X: int(math.Round(x)), Y: int(math.Round(y)), R: r,
+			Spawn: spawn, learned: true, fallback: true,
+		}
+	}
+	return []*relicSpot{
+		mk(cx-od, cy+od, relicSpawns[1]), // 左下远 2:30
+		mk(cx-id, cy+id, relicSpawns[0]), // 左下近 1:45
+		mk(cx+id, cy-id, relicSpawns[0]), // 右上近 1:45
+		mk(cx+od, cy-od, relicSpawns[1]), // 右上远 2:30
+	}
+}
+
 func relicSpotsSnapshot() []relicSpot {
 	relic.Lock()
 	defer relic.Unlock()
@@ -815,13 +880,48 @@ func setRelicSpotsForTest(game int64, mapN, w, h int, spots []*relicSpot) {
 	relic.spots = spots
 }
 
-// relicFromTab 用顶部计时校准小地图上学到的血包(game = 截图那一刻的对局, 读的这段时间换了局就作废)
+// relicFromTab 用顶部计时校准小地图上学到的血包(game = 截图那一刻的对局, 读的这段时间换了局就作废)。
+// 若开局团战遮挡导致尚未学到 4 个点位, 但计分板顶部清晰读到全部 4 格计时, 则按标准位置生成低置信兜底计时。
 func relicFromTab(game int64, img *image.RGBA, cells []relicCell, t float64) {
-	cur := session.GameID()
+	cur, mode, sessMap := session.RelicObserveContext()
 	relic.Lock()
 	defer relic.Unlock()
-	if cur != game || relic.game != game || relic.mapN != 12 || len(relic.spots) != 4 || img.Rect.Dx() != relic.w || img.Rect.Dy() != relic.h {
+	if cur != game || len(cells) != 4 || img == nil {
 		return
+	}
+	mapN := relic.mapN
+	if relic.game != game || mapN == 0 {
+		mapN = sessMap
+	}
+	if mapN != 12 {
+		return
+	}
+	W, H := img.Rect.Dx(), img.Rect.Dy()
+	if relic.game != game || len(relic.spots) != 4 || W != relic.w || H != relic.h {
+		if (mode == "KIWI" || mode == "ARAM" || mode == "") && tabRelicCellsClear(cells) && W >= 400 && H >= 300 {
+			onLeft := tabRelicGuessMinimapLeft(img, cells)
+			key := fmt.Sprintf("%dx%d|map%d", W, H, mapN)
+			if relic.game != game || relic.key != key {
+				relic.verified = map[float64]bool{}
+				relic.pre, relic.post = map[float64][]relicFrame{}, map[float64][]relicFrame{}
+				relic.failLog, relic.failShot = 0, false
+			}
+			relic.game, relic.key, relic.w, relic.h, relic.mapN = game, key, W, H, mapN
+			relic.spots = relicFallbackSpots(W, H, onLeft)
+			if relic.lastT < t {
+				relic.lastT = t
+			}
+			side := "右下"
+			if onLeft {
+				side = "左下"
+			}
+			logf("relic: 尚未学到血包位置, 按计分板 4 格清晰计时在%s标准位置生成兜底倒计时(后续学到真实位置后自动覆盖)", side)
+		} else {
+			return
+		}
+	}
+	if relic.lastT < t {
+		relic.lastT = t
 	}
 	var cx, cy float64
 	for _, s := range relic.spots {
@@ -849,7 +949,6 @@ func relicFromTab(game int64, img *image.RGBA, cells []relicCell, t float64) {
 		idx[s] = k
 	}
 	// 同一帧小地图核对: 看得清的要和计时一致
-	W, H := img.Rect.Dx(), img.Rect.Dy()
 	get := func(x, y int) int {
 		if x < 0 || y < 0 || x >= W || y >= H {
 			return 0
